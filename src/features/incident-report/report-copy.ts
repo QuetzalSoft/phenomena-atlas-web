@@ -21,8 +21,8 @@ export function failureCopy(error: unknown, fallback: string): string {
       return "A required answer is missing.";
     case "unknown_characteristic":
     case "characteristic_retired":
-    case "unknown_category_option":
-    case "category_option_retired":
+    case "unknown_choice_option":
+    case "choice_option_retired":
       return "The phenomenon changed while you were filling in the report. Reload the page and check your answers.";
     case "invalid_characteristic_value":
       return "One of the answers is not valid.";

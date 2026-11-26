@@ -289,7 +289,7 @@ export function PhenomenonEditor({ initial }: { initial: Phenomenon }) {
             <h2 id="function-title" className={styles.cardTitle}>Weighting function</h2>
             <p className={styles.muted}>
               How the reports located in each region become the index that colours it on the map. It can use the region&apos;s population and the
-              number, yes/no and category characteristics above.
+              number, yes/no and choice characteristics above.
             </p>
           </div>
           <WeightingEditor

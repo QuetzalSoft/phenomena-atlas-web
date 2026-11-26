@@ -71,12 +71,12 @@ describe("the formula as text", () => {
 });
 
 describe("characteristics in the function", () => {
-  it("offers only active numbers, yes/no and categories", () => {
+  it("offers only active numbers, yes/no and choices", () => {
     const usable = usableCharacteristics([
       { type: "number", key: "victims", label: "Victims", required: false, retired: false, integer: true },
       { type: "boolean", key: "weapon", label: "Weapon", required: false, retired: true },
       { type: "text", key: "notes", label: "Notes", required: false, retired: false, maxLength: 10 },
-      { type: "category", key: "severity", label: "Severity", required: false, retired: false, options: [] },
+      { type: "choice", key: "severity", label: "Severity", required: false, retired: false, options: [] },
     ]);
     expect(usable.map((characteristic) => characteristic.key)).toEqual(["victims", "severity"]);
   });

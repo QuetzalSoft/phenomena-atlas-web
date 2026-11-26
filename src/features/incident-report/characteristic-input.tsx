@@ -99,7 +99,7 @@ export function CharacteristicInput({ characteristic, value, onChange, issue, ma
                 {characteristic.unit && <span className={styles.unit}>{characteristic.unit}</span>}
               </div>
             );
-          case "category":
+          case "choice":
             return (
               <select
                 {...field}

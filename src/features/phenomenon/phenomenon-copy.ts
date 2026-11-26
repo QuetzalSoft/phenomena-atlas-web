@@ -28,15 +28,15 @@ export function failureCopy(error: unknown, fallback: string): string {
       return "Only a draft can be deleted. Archive it instead.";
     case "duplicate_characteristic_key":
       return "Two characteristics have the same key.";
-    case "duplicate_category_option_key":
-      return "Two options of a category have the same key.";
-    case "category_without_options":
-      return "A category needs at least one option that is not retired.";
+    case "duplicate_choice_option_key":
+      return "Two options of a choice have the same key.";
+    case "choice_without_options":
+      return "A choice needs at least one option that is not retired.";
     case "invalid_number_range":
       return "A number's minimum is above its maximum.";
     case "characteristic_removed":
       return "A saved characteristic is missing. Saved characteristics can only be retired.";
-    case "category_option_removed":
+    case "choice_option_removed":
       return "A saved option is missing. Saved options can only be retired.";
     case "characteristic_type_changed":
       return "The type of a saved characteristic cannot change.";

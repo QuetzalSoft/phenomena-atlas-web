@@ -35,7 +35,7 @@ async function signIn(page: Page, path: string, username = "admin") {
 }
 
 const severity: components["schemas"]["Characteristic"] = {
-  type: "category",
+  type: "choice",
   key: "severity",
   label: "Severity",
   required: true,
@@ -93,7 +93,7 @@ test("an admin defines characteristics, builds the function, saves and publishes
   const [draft] = await seed({ name: "Gender violence", description: "", characteristics: [], weightingFunction: { kind: "blank" } });
   await signIn(page, `/admin/phenomena/${draft!.id}`);
 
-  // A number, a category with weights, and a yes/no.
+  // A number, a choice with weights, and a yes/no.
   await page.getByTestId("add-characteristic").click();
   const first = page.getByTestId("characteristic").nth(0);
   await first.getByLabel("Label").fill("Number of victims");
@@ -104,7 +104,7 @@ test("an admin defines characteristics, builds the function, saves and publishes
   await page.getByTestId("add-characteristic").click();
   const second = page.getByTestId("characteristic").nth(1);
   await second.getByLabel("Label").fill("Severity");
-  await second.getByLabel("Type").selectOption("category");
+  await second.getByLabel("Type").selectOption("choice");
   await second.getByLabel("Label of option 1").fill("Low");
   await second.getByRole("button", { name: "Add option" }).click();
   await second.getByLabel("Label of option 2").fill("High");
