@@ -52,6 +52,10 @@ export function failureCopy(error: unknown, fallback: string): string {
       return "The weighting function is too large.";
     case "incomplete_weighting_function":
       return "The weighting function has a part to fill in. A published phenomenon needs a complete function.";
+    case "unknown_category":
+      return "The category no longer exists. Choose another one.";
+    case "phenomenon_without_category":
+      return "Choose a category. A published or archived phenomenon needs one.";
     case "unauthorized":
       return "Your session has expired.";
     case "forbidden":

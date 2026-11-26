@@ -30,6 +30,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                 {isAdmin && <NavLink href="/admin/accounts">Accounts</NavLink>}
                 {isAdmin && <NavLink href="/admin/regions">Regions</NavLink>}
                 {isAdmin && <NavLink href="/admin/phenomena">Phenomena</NavLink>}
+                {isAdmin && <NavLink href="/admin/categories">Categories</NavLink>}
               </>
             }
             account={<AccountMenu />}

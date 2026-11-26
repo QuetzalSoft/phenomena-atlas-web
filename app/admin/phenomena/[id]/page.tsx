@@ -31,11 +31,12 @@ async function Editor({ id }: { id: string }) {
   if (!Number.isInteger(phenomenonId) || phenomenonId < 1) {
     return notFound;
   }
-  const result = await viewer.api
-    .GET("/phenomena/{phenomenonId}", { params: { path: { phenomenonId } }, cache: "no-store" })
-    .catch(() => undefined);
-  if (result?.data) {
-    return <PhenomenonEditor initial={result.data} />;
+  const [result, categories] = await Promise.all([
+    viewer.api.GET("/phenomena/{phenomenonId}", { params: { path: { phenomenonId } }, cache: "no-store" }).catch(() => undefined),
+    viewer.api.GET("/categories", { cache: "no-store" }).catch(() => undefined),
+  ]);
+  if (result?.data && categories?.data) {
+    return <PhenomenonEditor initial={result.data} categories={categories.data.items} />;
   }
   if (result?.response.status === 404) {
     return notFound;
