@@ -6,6 +6,8 @@ const mockApiPort = 8100;
 const mockApiUrl = `http://localhost:${mockApiPort}`;
 const keycloakPort = 8190;
 const keycloakIssuer = `http://localhost:${keycloakPort}/realms/phenomena-atlas`;
+const mailpitSmtpPort = 1125;
+const mailpitWebPort = 8125;
 
 export default defineConfig({
   testDir: "tests/e2e",
@@ -28,12 +30,28 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
     },
     {
+      // Catches the mail Keycloak sends, on the image the API's compose.yaml uses. Tests read
+      // it through its API (tests/e2e/mailpit.ts).
+      command: [
+        "docker run --rm --name phenomena-atlas-web-e2e-mailpit",
+        `-p ${mailpitSmtpPort}:1025 -p ${mailpitWebPort}:8025`,
+        "axllent/mailpit:v1.33.1",
+      ].join(" "),
+      url: `http://localhost:${mailpitWebPort}/readyz`,
+      gracefulShutdown: { signal: "SIGTERM", timeout: 15_000 },
+      reuseExistingServer: !process.env.CI,
+    },
+    {
       // A real Keycloak, on the image the API's compose.yaml uses. The realm is the API
       // repository's keycloak/phenomena-atlas-realm.json with the web client on :3100;
       // keep the two in step.
       command: [
         "docker run --rm --name phenomena-atlas-web-e2e-keycloak",
         `-p ${keycloakPort}:8080`,
+        // Mailpit's SMTP port, published on the host. host-gateway makes the name resolve on
+        // Linux too, where Docker does not define it.
+        "--add-host=host.docker.internal:host-gateway",
+        `-e SMTP_HOST=host.docker.internal -e SMTP_PORT=${mailpitSmtpPort}`,
         "-v ./tests/e2e/keycloak-realm.json:/opt/keycloak/data/import/phenomena-atlas-realm.json:ro",
         "quay.io/keycloak/keycloak:26.8.1 start-dev --import-realm",
       ].join(" "),

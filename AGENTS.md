@@ -56,7 +56,9 @@ a token with `read:packages` (`export GITHUB_TOKEN=$(gh auth token)` after
 Signing in needs Keycloak, which the API repository runs: `docker compose up -d --wait` in
 `../api`. Its realm has a `dev` user (password `dev`) and an `admin` user (password `admin`);
 `bun run set-role 00000000-0000-4000-8000-000000000001 admin` in `../api` makes the latter
-an admin, who can open `/admin/accounts`. How the web keeps and forwards tokens is in
+an admin, who can open `/admin/accounts`. Signing up needs the link in a verification mail,
+and "Forgot password" sends one too: the same compose file runs Mailpit, whose inbox is
+http://localhost:8025. How the web keeps and forwards tokens is in
 `docs/architecture.md`, "Authentication".
 
 ```sh
@@ -67,9 +69,10 @@ bun run typecheck
 bun run lint
 bun run test         # unit tests (Vitest), *.test.ts next to the code
 bunx playwright install chromium   # once
-bun run test:e2e     # production build against the mock API in tests/e2e/mock-api.ts and a
-                     # Keycloak in Docker on :8190. Needs Docker, and Node on the PATH:
-                     # without it Bun stands in for `node` and `next build` fails
+bun run test:e2e     # production build against the mock API in tests/e2e/mock-api.ts, a
+                     # Keycloak in Docker on :8190 and Mailpit on :8125 for its mail. Needs
+                     # Docker, and Node on the PATH: without it Bun stands in for `node` and
+                     # `next build` fails
 ```
 
 `/dashboard` checks the API from the server and from the browser. With the API from
