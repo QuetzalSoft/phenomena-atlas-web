@@ -13,8 +13,10 @@ import { RegionPreview, RegionSelect, useRegions } from "@/features/region/regio
 import { call, RequestFailed } from "@/lib/api/request";
 import { useSessionApi } from "@/lib/api/use-session-api";
 import { CharacteristicInput } from "./characteristic-input";
+import { ConfirmReportDialog } from "./confirm-report-dialog";
 import { ReportCard } from "./report-card";
 import { failureCopy } from "./report-copy";
+import { ResponsibleUseNotice } from "./responsible-use";
 import { activeCharacteristics, bodyOf, emptyDraft, findIssues, type ReportDraft, today, type ValueDraft } from "./report-draft";
 import styles from "./incident-report.module.css";
 
@@ -28,6 +30,7 @@ export function ReportForm({ phenomena }: { phenomena: Phenomenon[] }) {
 
   return (
     <div className={styles.sections}>
+      <ResponsibleUseNotice />
       <section className={styles.card} aria-labelledby="phenomenon-title">
         <h2 id="phenomenon-title" className={styles.cardTitle}>Phenomenon</h2>
         <Field label="What do you want to report?" hint={phenomenon?.description || undefined}>
@@ -63,6 +66,8 @@ function ReportFields({ phenomenon }: { phenomenon: Phenomenon }) {
   // Problems are only pointed out once the person tries to file, not while they type.
   const [triedToFile, setTriedToFile] = useState(false);
   const [refusal, setRefusal] = useState<{ text: string; path: string | undefined; expired: boolean }>();
+  // The person checks the report as it will be filed before it is sent.
+  const [confirming, setConfirming] = useState(false);
 
   const characteristics = useMemo(() => activeCharacteristics(phenomenon.characteristics), [phenomenon]);
   const maxDate = today();
@@ -85,6 +90,8 @@ function ReportFields({ phenomenon }: { phenomenon: Phenomenon }) {
         }),
       ),
     onMutate: () => setRefusal(undefined),
+    // A refusal is shown on the form, next to the field at fault.
+    onSettled: () => setConfirming(false),
     onSuccess: (report) => {
       setFiled(report);
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -99,9 +106,16 @@ function ReportFields({ phenomenon }: { phenomenon: Phenomenon }) {
   const tryToFile = () => {
     setTriedToFile(true);
     if (allIssues.size === 0) {
-      file.mutate();
+      setConfirming(true);
     }
   };
+
+  const body = bodyOf(draft, phenomenon.characteristics);
+  const regionName = partition.data?.features.find((region) => region.id === draft.regionId)?.properties.name;
+  const preview =
+    confirming && regionName !== undefined
+      ? { phenomenonName: phenomenon.name, regionName, occurredOn: body.occurredOn, description: body.description, values: body.values }
+      : undefined;
 
   const startAnother = () => {
     setDraft(emptyDraft());
@@ -260,6 +274,13 @@ function ReportFields({ phenomenon }: { phenomenon: Phenomenon }) {
           {busy ? "Filing..." : "File report"}
         </button>
       </div>
+      <ConfirmReportDialog
+        report={preview}
+        characteristics={phenomenon.characteristics}
+        filing={busy}
+        onConfirm={() => file.mutate()}
+        onCancel={() => setConfirming(false)}
+      />
     </form>
   );
 }

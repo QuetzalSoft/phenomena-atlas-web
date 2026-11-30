@@ -283,3 +283,76 @@
     flex-basis: 100%;
   }
 }
+
+/* Responsible use notice, on the form and in the confirmation */
+
+.responsible {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent);
+  border-radius: 10px;
+  background: var(--warn-bg);
+  color: var(--text);
+  font-size: 13px;
+}
+
+.responsible svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--warn);
+}
+
+.responsible p {
+  margin: 0;
+}
+
+.responsible .responsibleTitle {
+  margin-bottom: 2px;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+/* Confirmation dialog */
+
+.dialog {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 20px 50px rgb(0 0 0 / 0.25);
+}
+
+.dialog::backdrop {
+  background: rgb(15 17 21 / 0.45);
+}
+
+.dialogBody {
+  display: grid;
+  gap: 14px;
+  padding: 20px 24px 24px;
+}
+
+.dialogActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dialog[open] {
+    animation: confirm-in 140ms ease-out;
+  }
+}
+
+@keyframes confirm-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}

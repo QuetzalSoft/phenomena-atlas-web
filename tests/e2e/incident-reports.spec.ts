@@ -54,6 +54,12 @@ const genderViolence: Definition & { status: Phenomenon["status"] } = {
 const phenomenonSelect = (page: Page) => page.getByTestId("phenomenon-select");
 const regionSelect = (page: Page) => page.getByTestId("region-select");
 const fileButton = (page: Page) => page.getByRole("button", { name: "File report" });
+const confirmDialog = (page: Page) => page.getByRole("dialog", { name: "Confirm your report" });
+/** Files the report on the form: the confirmation first, then its button. */
+async function fileAndConfirm(page: Page) {
+  await fileButton(page).click();
+  await confirmDialog(page).getByRole("button", { name: "Confirm and file" }).click();
+}
 
 /** The page never scrolls sideways: everything fits the viewport. */
 async function expectNoSidewaysScroll(page: Page) {
@@ -130,8 +136,29 @@ test("files a report about a region chosen by name, and lists it among the perso
   await page.getByLabel("Severity").selectOption({ label: "High" });
   await page.getByRole("radio", { name: "Yes" }).check();
   await expect(page.getByText("Once filed, a report cannot be edited or withdrawn.")).toBeVisible();
+  await expect(page.getByTestId("responsible-use")).toContainText("Please use reports responsibly");
   await page.screenshot({ path: "test-results/screens/report-form-desktop.png", fullPage: true });
+
+  // Nothing is sent until the person confirms the report as it will be filed.
+  const posts: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.url().includes("/incident-reports")) posts.push(request.url());
+  });
   await fileButton(page).click();
+  const dialog = confirmDialog(page);
+  await expect(dialog.getByTestId("responsible-use")).toContainText("Please use reports responsibly");
+  await expect(dialog.getByTestId("report")).toContainText("Oblatos · November 2, 2026");
+  await expect(dialog.getByTestId("report")).toContainText("Shouting and a fight outside a bar.");
+  await expect(dialog.getByTestId("report")).toContainText("High");
+  await page.screenshot({ path: "test-results/screens/report-confirm-desktop.png", animations: "disabled" });
+
+  // Going back keeps everything that was filled in.
+  await dialog.getByRole("button", { name: "Go back and edit" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByLabel("Description")).toHaveValue("Shouting and a fight outside a bar.");
+  expect(posts).toEqual([]);
+
+  await fileAndConfirm(page);
 
   const filed = page.getByTestId("report-filed");
   await expect(filed.getByRole("heading", { name: "Report filed" })).toBeVisible();
@@ -162,7 +189,7 @@ test("shows the API's refusal next to the field it points at", async ({ page }) 
 
   const failure: ReportFailure = { status: 400, code: "region_not_found", details: { path: "/regionId" } };
   await mock("report-failure", failure);
-  await fileButton(page).click();
+  await fileAndConfirm(page);
   const copy = "That region is no longer part of the map. Choose the region again.";
   await expect(page.getByTestId("report-message")).toHaveText(copy);
   await expect(regionSelect(page).getByRole("button")).toHaveAccessibleDescription(copy);
@@ -170,7 +197,7 @@ test("shows the API's refusal next to the field it points at", async ({ page }) 
   // Changing anything clears the refusal, and filing again works.
   await chooseRegion(page, "zapopan", "Zapopan centro");
   await expect(page.getByTestId("report-message")).toHaveCount(0);
-  await fileButton(page).click();
+  await fileAndConfirm(page);
   await expect(page.getByTestId("report-filed")).toBeVisible();
 });
 
@@ -206,7 +233,7 @@ test("filters the person's reports by phenomenon", async ({ page }) => {
   await signIn(page, `/reports/new?phenomenon=${water!.id}`);
   // The description is optional: this report is filed with none.
   await chooseRegion(page, "centro", "Centro");
-  await fileButton(page).click();
+  await fileAndConfirm(page);
   await expect(page.getByTestId("report-filed")).toBeVisible();
   await expect(page.getByTestId("report-filed").getByTestId("report").locator("p")).toHaveCount(0);
 
