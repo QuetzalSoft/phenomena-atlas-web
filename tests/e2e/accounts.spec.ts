@@ -80,7 +80,11 @@ test("an admin changes another account's role, and it sticks", async ({ page }) 
   await page.goto("/admin/accounts");
   await logInAtKeycloak(page, "admin");
 
+  // The select can still be enabled before the change goes out, so wait for the API's answer
+  // rather than for the select, or the reload can come first.
+  const saved = page.waitForResponse((response) => response.request().method() === "PUT" && response.url().endsWith("/role"));
   await row(page, "carol").getByRole("combobox").selectOption("analyst");
+  expect((await saved).ok()).toBe(true);
 
   await expect(row(page, "carol").getByRole("combobox")).toBeEnabled();
   await page.reload();
