@@ -14,7 +14,7 @@ async function mock<T = unknown>(path: string, body: unknown = {}): Promise<T> {
   return (await response.json()) as T;
 }
 
-async function seed(...items: (Definition & Partial<Pick<Phenomenon, "status" | "refreshIntervalMinutes">>)[]): Promise<Phenomenon[]> {
+async function seed(...items: (Definition & Partial<Pick<Phenomenon, "status" | "refreshIntervalMinutes" | "previousIndexWeightPercent">>)[]): Promise<Phenomenon[]> {
   return (await mock<{ items: Phenomenon[] }>("phenomena", { items })).items;
 }
 
@@ -313,6 +313,79 @@ test("changing only the refresh interval leaves unsaved changes, and the same in
 
   await refresh(page).getByLabel("Refresh every").fill("90");
   await expect(saveBar(page)).toContainText("You have unsaved changes.");
+});
+
+test("smoothing starts off, and turning it on sends the weight of the previous index", async ({ page }) => {
+  const [published] = await seed({ name: "Gender violence", description: "", characteristics: [severity], weightingFunction: perThousand, categoryId: (await seedCategories("Violence"))[0]!.id, status: "published" });
+  await signIn(page, `/admin/phenomena/${published!.id}`);
+  const smoothing = refresh(page).getByLabel("Smooth with the previous index");
+  await expect(smoothing).not.toBeChecked();
+  await expect(refresh(page).getByTestId("smoothing-text")).toHaveText("Every refresh computes the index from all of the phenomenon's reports.");
+
+  await smoothing.check();
+  await expect(refresh(page).getByLabel("Weight of the previous index")).toHaveValue("50");
+  await refresh(page).getByLabel("Weight of the previous index").fill("70");
+  await expect(refresh(page).getByTestId("smoothing-text")).toHaveText(
+    "Each refresh keeps 70% of the previous index and adds 30% from the reports filed since.",
+  );
+
+  const sent = page.waitForRequest((request) => request.method() === "PUT" && request.url().endsWith(`/phenomena/${published!.id}`));
+  await saveBar(page).getByRole("button", { name: "Save" }).click();
+  expect((await sent).postDataJSON()).toMatchObject({ previousIndexWeightPercent: 70, refreshIntervalMinutes: 60 });
+  await expect(message(page)).toHaveText("Saved.");
+  expect((await stored(published!.id)).previousIndexWeightPercent).toBe(70);
+
+  await page.reload();
+  await expect(refresh(page).getByLabel("Smooth with the previous index")).toBeChecked();
+  await expect(refresh(page).getByLabel("Weight of the previous index")).toHaveValue("70");
+});
+
+test("turning smoothing off sends null, and turning it back on before saving is no change", async ({ page }) => {
+  const [published] = await seed({
+    name: "Gender violence",
+    description: "",
+    characteristics: [severity],
+    weightingFunction: perThousand,
+    categoryId: (await seedCategories("Violence"))[0]!.id,
+    status: "published",
+    previousIndexWeightPercent: 80,
+  });
+  await signIn(page, `/admin/phenomena/${published!.id}`);
+  const smoothing = refresh(page).getByLabel("Smooth with the previous index");
+
+  await smoothing.uncheck();
+  await expect(saveBar(page)).toContainText("You have unsaved changes.");
+  await smoothing.check();
+  await expect(refresh(page).getByLabel("Weight of the previous index")).toHaveValue("80");
+  await expect(saveBar(page)).toHaveCount(0);
+
+  await smoothing.uncheck();
+  const sent = page.waitForRequest((request) => request.method() === "PUT" && request.url().endsWith(`/phenomena/${published!.id}`));
+  await saveBar(page).getByRole("button", { name: "Save" }).click();
+  expect((await sent).postDataJSON()).toMatchObject({ previousIndexWeightPercent: null });
+  await expect(message(page)).toHaveText("Saved.");
+  expect((await stored(published!.id)).previousIndexWeightPercent).toBeNull();
+});
+
+test("a smoothing weight out of range is pointed out and cannot be saved", async ({ page }) => {
+  const [published] = await seed({ name: "Gender violence", description: "", characteristics: [severity], weightingFunction: perThousand, categoryId: (await seedCategories("Violence"))[0]!.id, status: "published" });
+  await signIn(page, `/admin/phenomena/${published!.id}`);
+  const saves: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "PUT") saves.push(request.url());
+  });
+
+  await refresh(page).getByLabel("Smooth with the previous index").check();
+  await refresh(page).getByLabel("Weight of the previous index").fill("100");
+  await saveBar(page).getByRole("button", { name: "Save" }).click();
+
+  await expect(refresh(page).getByLabel("Weight of the previous index")).toHaveAttribute("aria-invalid", "true");
+  await expect(refresh(page).getByText("Use a whole percentage from 1 to 99.")).toBeVisible();
+  await expect(saveBar(page).getByRole("button", { name: "Save" })).toBeDisabled();
+
+  await refresh(page).getByLabel("Weight of the previous index").fill("");
+  await expect(refresh(page).getByText("Enter how much of the previous index to keep.")).toBeVisible();
+  expect(saves).toEqual([]);
 });
 
 test("the editor fits a phone screen", async ({ page }) => {

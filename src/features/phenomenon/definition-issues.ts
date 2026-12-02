@@ -1,5 +1,6 @@
 import type { components } from "@quetzalsoft/phenomena-atlas-contract";
 import { keyPattern } from "./characteristic-draft";
+import { previousIndexWeightIssue } from "./index-smoothing";
 import { refreshIntervalIssue } from "./refresh-interval";
 import { aggregateInfo, maxDepth, maxNodes, rootPath, size, type WeightingExpression } from "./weighting-tree";
 
@@ -29,6 +30,12 @@ export function findIssues(definition: Definition, status: Status): Issue[] {
     const message = refreshIntervalIssue(definition.refreshIntervalMinutes);
     if (message) {
       issues.push({ path: "/refreshIntervalMinutes", message });
+    }
+  }
+  if (definition.previousIndexWeightPercent !== undefined) {
+    const message = previousIndexWeightIssue(definition.previousIndexWeightPercent);
+    if (message) {
+      issues.push({ path: "/previousIndexWeightPercent", message });
     }
   }
 
