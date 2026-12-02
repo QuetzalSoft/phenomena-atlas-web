@@ -14,7 +14,9 @@ async function mock<T = unknown>(path: string, body: unknown = {}): Promise<T> {
   return (await response.json()) as T;
 }
 
-async function seed(...items: (Definition & Partial<Pick<Phenomenon, "status" | "refreshIntervalMinutes" | "previousIndexWeightPercent">>)[]): Promise<Phenomenon[]> {
+async function seed(
+  ...items: (Definition & Partial<Pick<Phenomenon, "status" | "refreshIntervalMinutes" | "previousIndexWeightPercent" | "indexColorStops">>)[]
+): Promise<Phenomenon[]> {
   return (await mock<{ items: Phenomenon[] }>("phenomena", { items })).items;
 }
 
@@ -71,6 +73,7 @@ const saveBar = (page: Page) => page.getByTestId("save-bar");
 const message = (page: Page) => page.getByTestId("phenomenon-message");
 const characteristic = (page: Page, key: string) => page.locator(`[data-testid="characteristic"][data-key="${key}"]`);
 const refresh = (page: Page) => page.getByRole("region", { name: "Map refresh" });
+const colours = (page: Page) => page.getByRole("region", { name: "Map colours" });
 
 test.beforeEach(async () => {
   await mock("reset");
@@ -144,6 +147,19 @@ test("an admin defines characteristics, builds the function, saves and publishes
   await page.getByRole("option", { name: 'Create "Violence"' }).click();
   await expect(page.getByLabel("Category", { exact: true })).toHaveText("Violence");
 
+  // Without a colour scale it saves as a draft, but cannot be published.
+  await saveBar(page).getByRole("button", { name: "Save" }).click();
+  await expect(message(page)).toHaveText("Saved.");
+  await expect(page.getByText("Add a colour scale to publish.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Publish" })).toBeDisabled();
+
+  // Green up to 2 per thousand, red from 8; the stop added continues the step.
+  await colours(page).getByRole("button", { name: "Add a colour scale" }).click();
+  await colours(page).getByLabel("Greenest", { exact: true }).fill("2");
+  await colours(page).getByLabel("Reddest", { exact: true }).fill("5");
+  await colours(page).getByRole("button", { name: "Add a stop" }).click();
+  await expect(colours(page).getByLabel("Reddest", { exact: true })).toHaveValue("8");
+  await expect(colours(page).getByLabel("Stop 2", { exact: true })).toHaveValue("5");
   await saveBar(page).getByRole("button", { name: "Save" }).click();
   await expect(message(page)).toHaveText("Saved.");
 
@@ -152,10 +168,11 @@ test("an admin defines characteristics, builds the function, saves and publishes
   await expect(formula(page)).toHaveAttribute("aria-label", "Index = Sum of Severity ÷ Population × 1000");
   await expect(page.getByTestId("characteristic")).toHaveCount(3);
   await expect(characteristic(page, "severity").getByLabel("Weight of High")).toHaveValue("3");
+  await expect(colours(page).getByTestId("color-stops").getByRole("spinbutton")).toHaveCount(3);
 
   await page.getByRole("button", { name: "Publish" }).click();
   await expect(page.getByTestId("phenomenon-status")).toHaveText("Published");
-  expect((await stored(draft!.id)).weightingFunction).toEqual(perThousand);
+  expect(await stored(draft!.id)).toMatchObject({ weightingFunction: perThousand, indexColorStops: [2, 5, 8] });
 });
 
 test("an empty field is pointed out when saving, not while typing", async ({ page }) => {
@@ -400,7 +417,8 @@ test("the editor fits a phone screen", async ({ page }) => {
 
 test("a draft without a category cannot be published until it has one", async ({ page }) => {
   await seedCategories("Violence");
-  const [draft] = await seed({ name: "Gender violence", description: "", characteristics: [severity], weightingFunction: perThousand });
+  // With a colour scale, so that only the category stands in the way.
+  const [draft] = await seed({ name: "Gender violence", description: "", characteristics: [severity], weightingFunction: perThousand, indexColorStops: [0, 10] });
   await signIn(page, `/admin/phenomena/${draft!.id}`);
 
   await expect(page.getByRole("button", { name: "Publish" })).toBeDisabled();
@@ -431,4 +449,35 @@ test("creating a category another admin just created selects theirs", async ({ p
   await expect(message(page)).toHaveText("Saved.");
   const all = (await (await fetch(`${mockApiUrl}/categories`)).json()) as { items: Category[] };
   expect(all.items.map((category) => category.id)).toEqual([water!.id]);
+});
+
+test("colour stops must change in one direction, and a published phenomenon keeps its scale", async ({ page }) => {
+  const [published] = await seed({ name: "Gender violence", description: "", characteristics: [severity], weightingFunction: perThousand, categoryId: (await seedCategories("Violence"))[0]!.id, status: "published", indexColorStops: [0, 10] });
+  await signIn(page, `/admin/phenomena/${published!.id}`);
+  await expect(colours(page).getByRole("button", { name: "Remove the colour scale" })).toHaveCount(0);
+  await expect(colours(page).getByRole("button", { name: "Remove the greenest stop" })).toBeDisabled();
+
+  await colours(page).getByRole("button", { name: "Add a stop" }).click();
+  await colours(page).getByLabel("Reddest", { exact: true }).fill("5");
+  await saveBar(page).getByRole("button", { name: "Save" }).click();
+  await expect(colours(page).getByText("Each stop must be greater than the one before, or each smaller.")).toBeVisible();
+  await expect(saveBar(page).getByRole("button", { name: "Save" })).toBeDisabled();
+
+  // Higher is better: reversed, the greenest stop is the highest.
+  await colours(page).getByRole("button", { name: "Remove stop 2" }).click();
+  await colours(page).getByRole("button", { name: "Reverse" }).click();
+  await expect(colours(page).getByLabel("Greenest", { exact: true })).toHaveValue("5");
+  await expect(colours(page).getByLabel("Reddest", { exact: true })).toHaveValue("0");
+  await saveBar(page).getByRole("button", { name: "Save" }).click();
+  await expect(message(page)).toHaveText("Saved.");
+  expect((await stored(published!.id)).indexColorStops).toEqual([5, 0]);
+});
+
+test("the API refusing the colour stops points at them", async ({ page }) => {
+  const [published] = await seed({ name: "Gender violence", description: "", characteristics: [severity], weightingFunction: perThousand, categoryId: (await seedCategories("Violence"))[0]!.id, status: "published" });
+  await signIn(page, `/admin/phenomena/${published!.id}`);
+  await mock("phenomenon-failure", { status: 400, code: "invalid_index_color_stops", details: { path: "/indexColorStops" } } satisfies PhenomenonFailure);
+  await colours(page).getByLabel("Reddest", { exact: true }).fill("20");
+  await saveBar(page).getByRole("button", { name: "Save" }).click();
+  await expect(colours(page).getByText("Each colour stop must be greater than the one before, or each smaller.")).toBeVisible();
 });
