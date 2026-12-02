@@ -234,3 +234,115 @@ test("on a phone the map, its picker and legend fit the screen", async ({ page }
   await expectNoSidewaysScroll(page);
   await page.screenshot({ path: "test-results/screens/home-map-phone.png", fullPage: true });
 });
+
+test.describe("going back in time", () => {
+  const slider = (page: Page) => page.getByRole("slider", { name: "Moment shown" });
+  const moment = (page: Page) => page.getByTestId("index-history-moment");
+
+  /** Gender violence with stops 0, 5, 10: Centro is 0 on 29 Nov, 5 on 30 Nov, and 14 now. */
+  async function withHistory() {
+    const [violence] = await seedCategories("Violence");
+    const [gender] = await seed({ ...definition("Gender violence", violence!.id), status: "published", indexColorStops: [0, 5, 10] });
+    const regions = (centro: number) => [
+      { regionId: 1, value: centro },
+      { regionId: 2, value: 2.5 },
+      { regionId: 3, value: null },
+    ];
+    const { items } = await mock<{ items: { snapshotId: number }[] }>("index-history", {
+      phenomenonId: gender!.id,
+      snapshots: [
+        { computedAt: "2026-11-29T18:00:00Z", regions: regions(0) },
+        { computedAt: "2026-11-30T18:00:00Z", regions: regions(5) },
+        // The current computation is in the history too; the slider shows it as now.
+        { computedAt: "2026-12-01T14:05:00Z", regions: regions(14) },
+      ],
+    });
+    await computeIndex(gender!.id, regions(14));
+    return { gender: gender!, snapshots: items.map((item) => item.snapshotId) };
+  }
+
+  test("the slider under the map goes back through past computations, painted with the current stops", async ({ page }) => {
+    const { gender, snapshots } = await withHistory();
+    await page.goto("/");
+    await waitForMap(page);
+
+    // Two past computations and now.
+    await expect(slider(page)).toHaveAttribute("max", "2");
+    await expect(slider(page)).toHaveValue("2");
+    await expect(moment(page)).toContainText("Now");
+    await expect(moment(page)).toContainText("1 Dec 2026");
+    await expect(page.getByTestId("index-history")).toContainText("Since 28 Nov 2026");
+    await expect(page.getByRole("button", { name: "Back to now" })).toBeDisabled();
+    expectColour(await colourAt(page, centres.centro), over("#961822"));
+
+    await slider(page).fill("0");
+    await expect(page).toHaveURL(`/?category=${gender.categoryId}&phenomenon=${gender.id}&at=${snapshots[0]}`);
+    await expect(moment(page)).toContainText("Past");
+    await expect(moment(page)).toContainText("29 Nov 2026");
+    await expect(legend(page)).toContainText("As computed on 29 Nov 2026");
+    await waitForMap(page);
+    await expect.poll(async () => (await colourAt(page, centres.centro)).join()).toBe(over("#b6ec8a").join());
+    await page.screenshot({ path: "test-results/screens/home-map-history.png", fullPage: true });
+
+    // The keyboard steps one computation at a time.
+    await slider(page).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(moment(page)).toContainText("30 Nov 2026");
+    await waitForMap(page);
+    await expect.poll(async () => (await colourAt(page, centres.centro)).join()).toBe(over("#ec953e").join());
+
+    await page.getByRole("button", { name: "Back to now" }).click();
+    await expect(page).toHaveURL(`/?category=${gender.categoryId}&phenomenon=${gender.id}`);
+    await expect(legend(page)).toContainText("Updated 1 Dec 2026");
+    await expect.poll(async () => (await colourAt(page, centres.centro)).join()).toBe(over("#961822").join());
+  });
+
+  test("play goes through every computation and stops at now", async ({ page }) => {
+    await withHistory();
+    await page.goto("/");
+    await waitForMap(page);
+
+    await page.getByRole("button", { name: "Play the history" }).click();
+    await expect(moment(page)).toContainText("29 Nov 2026");
+    await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
+    await expect(moment(page)).toContainText("30 Nov 2026");
+    await expect(moment(page)).toContainText("Now");
+    await expect(page.getByRole("button", { name: "Play the history" })).toBeVisible();
+    await expect(slider(page)).toHaveValue("2");
+  });
+
+  test("a link to a past moment opens on it, and one that is gone opens on now", async ({ page }) => {
+    const { gender, snapshots } = await withHistory();
+    await page.goto(`/?phenomenon=${gender.id}&at=${snapshots[1]}`);
+    await waitForMap(page);
+    await expect(slider(page)).toHaveValue("1");
+    await expect(legend(page)).toContainText("As computed on 30 Nov 2026");
+
+    await page.goto(`/?phenomenon=${gender.id}&at=999`);
+    await waitForMap(page);
+    await expect(page).toHaveURL(`/?phenomenon=${gender.id}`);
+    await expect(slider(page)).toHaveValue("2");
+    await expect(legend(page)).toContainText("Updated 1 Dec 2026");
+  });
+
+  test("choosing another phenomenon goes back to now", async ({ page }) => {
+    const { gender, snapshots } = await withHistory();
+    await seed({ ...definition("Robbery", gender.categoryId!), status: "published", indexColorStops: [0, 10] });
+    await page.goto(`/?phenomenon=${gender.id}&at=${snapshots[0]}`);
+    await waitForMap(page);
+    await page.getByRole("radio", { name: "Robbery" }).check();
+    await expect(page).not.toHaveURL(/at=/);
+    // Robbery has no past computations, so no slider.
+    await expect(page.getByTestId("index-history")).toHaveCount(0);
+  });
+
+  test("on a phone the slider fits the screen", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await withHistory();
+    await page.goto("/");
+    await waitForMap(page);
+    await expect(slider(page)).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await page.screenshot({ path: "test-results/screens/home-map-history-phone.png", fullPage: true });
+  });
+});
