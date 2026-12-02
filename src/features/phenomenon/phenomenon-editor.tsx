@@ -11,9 +11,11 @@ import { CategoryPicker } from "@/features/category/category-picker";
 import { call, RequestFailed } from "@/lib/api/request";
 import { useSessionApi } from "@/lib/api/use-session-api";
 import { newCharacteristic } from "./characteristic-draft";
+import { ColorStopsField } from "./color-stops-field";
 import { type CharacteristicItem, CharacteristicsEditor } from "./characteristics-editor";
 import { findIssues } from "./definition-issues";
 import { NumberField } from "./number-field";
+import { type StopItem, stopItemsOf, stopsOf } from "./index-color-stops";
 import { previousIndexWeightIssue, type SmoothingDraft, smoothingOf, smoothingText, weightOf } from "./index-smoothing";
 import { failureCopy, statusInfo } from "./phenomenon-copy";
 import { amountOf, type IntervalAmount, intervalText, type IntervalUnit, intervalUnits, minutesOf } from "./refresh-interval";
@@ -29,6 +31,7 @@ type PhenomenonChange = components["schemas"]["PhenomenonChange"];
 type Change = Omit<PhenomenonChange, "baseRevision"> & {
   refreshIntervalMinutes: number;
   previousIndexWeightPercent: number | null;
+  indexColorStops: number[] | null;
   categoryId: number | null;
 };
 type Category = components["schemas"]["Category"];
@@ -41,6 +44,7 @@ interface Draft {
   weightingFunction: WeightingExpression;
   refreshInterval: IntervalAmount;
   smoothing: SmoothingDraft;
+  colorStops: StopItem[];
 }
 
 interface Message {
@@ -61,6 +65,7 @@ function draftOf(phenomenon: Phenomenon): Draft {
     weightingFunction: phenomenon.weightingFunction,
     refreshInterval: amountOf(phenomenon.refreshIntervalMinutes),
     smoothing: smoothingOf(phenomenon.previousIndexWeightPercent),
+    colorStops: stopItemsOf(phenomenon.indexColorStops),
   };
 }
 
@@ -78,6 +83,7 @@ function changeOf(draft: Draft): Change {
     weightingFunction: draft.weightingFunction,
     refreshIntervalMinutes: minutesOf(draft.refreshInterval),
     previousIndexWeightPercent: weightOf(draft.smoothing),
+    indexColorStops: stopsOf(draft.colorStops),
   };
 }
 
@@ -90,6 +96,7 @@ function changeOfSaved(phenomenon: Phenomenon): Change {
     weightingFunction: phenomenon.weightingFunction,
     refreshIntervalMinutes: phenomenon.refreshIntervalMinutes,
     previousIndexWeightPercent: phenomenon.previousIndexWeightPercent,
+    indexColorStops: phenomenon.indexColorStops,
   };
 }
 
@@ -120,6 +127,7 @@ export function PhenomenonEditor({ initial, categories: initialCategories }: { i
   const intervalIssue = issues.get("/refreshIntervalMinutes");
   const categoryIssue = issues.get("/categoryId") ?? (problemPath === "/categoryId" ? message?.text : undefined);
   const weightIssue = issues.get("/previousIndexWeightPercent");
+  const stopsIssue = issues.get("/indexColorStops") ?? (problemPath === "/indexColorStops" ? message?.text : undefined);
 
   const change = (patch: Partial<Draft>) => {
     setDraft((current) => ({ ...current, ...patch }));
@@ -236,6 +244,8 @@ export function PhenomenonEditor({ initial, categories: initialCategories }: { i
     statusHint = "Fill in every part of the weighting function to publish.";
   } else if (saved.status !== "published" && saved.categoryId === undefined) {
     statusHint = "Choose a category to publish.";
+  } else if (saved.status !== "published" && saved.indexColorStops === null) {
+    statusHint = "Add a colour scale to publish.";
   }
 
   return (
@@ -253,7 +263,7 @@ export function PhenomenonEditor({ initial, categories: initialCategories }: { i
         <StatusActions
           status={saved.status}
           disabled={busy || dirty}
-          canPublish={savedBlanks.length === 0 && saved.categoryId !== undefined}
+          canPublish={savedBlanks.length === 0 && saved.categoryId !== undefined && saved.indexColorStops !== null}
           confirmingDelete={confirmingDelete}
           onConfirmDelete={setConfirmingDelete}
           onStatus={(status) => changeStatus.mutate(status)}
@@ -365,6 +375,23 @@ export function PhenomenonEditor({ initial, categories: initialCategories }: { i
             issue={weightIssue}
             disabled={busy}
             onChange={(smoothing) => change({ smoothing })}
+          />
+        </section>
+
+        <section className={styles.card} aria-labelledby="colours-title">
+          <div>
+            <h2 id="colours-title" className={styles.cardTitle}>Map colours</h2>
+            <p className={styles.muted}>
+              Where the map turns from green to red, as index values. The first stop is the greenest and the last the reddest, so a region is red because its
+              index is worrying, not because it is the highest. Regions with no index are greyed out. Needed to publish.
+            </p>
+          </div>
+          <ColorStopsField
+            items={draft.colorStops}
+            issue={stopsIssue}
+            canClear={saved.status === "draft"}
+            disabled={busy}
+            onChange={(colorStops) => change({ colorStops })}
           />
         </section>
       </div>

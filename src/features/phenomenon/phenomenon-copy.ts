@@ -56,6 +56,10 @@ export function failureCopy(error: unknown, fallback: string): string {
       return "The category no longer exists. Choose another one.";
     case "phenomenon_without_category":
       return "Choose a category. A published or archived phenomenon needs one.";
+    case "invalid_index_color_stops":
+      return "Each colour stop must be greater than the one before, or each smaller.";
+    case "phenomenon_without_index_color_stops":
+      return "Add a colour scale. A published or archived phenomenon needs one.";
     case "unauthorized":
       return "Your session has expired.";
     case "forbidden":

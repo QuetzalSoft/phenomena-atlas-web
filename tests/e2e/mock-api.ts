@@ -27,6 +27,7 @@ type Phenomenon = components["schemas"]["Phenomenon"];
 type PhenomenonDefinition = components["schemas"]["PhenomenonDefinition"];
 type PhenomenonChange = components["schemas"]["PhenomenonChange"];
 type PhenomenonStatusChange = components["schemas"]["PhenomenonStatusChange"];
+type PhenomenonIndex = components["schemas"]["PhenomenonIndex"];
 type WeightingExpression = components["schemas"]["WeightingExpression"];
 type IncidentReport = components["schemas"]["IncidentReport"];
 type IncidentReportDraft = components["schemas"]["IncidentReportDraft"];
@@ -160,11 +161,14 @@ resetRegions();
 let phenomena: Phenomenon[] = [];
 let nextPhenomenonId = 1;
 let phenomenonFailure: PhenomenonFailure | undefined;
+/** The last computation of each phenomenon's index, by phenomenon id, as a test sets it. */
+let indexes = new Map<number, PhenomenonIndex>();
 
 function resetPhenomena() {
   phenomena = [];
   nextPhenomenonId = 1;
   phenomenonFailure = undefined;
+  indexes = new Map();
 }
 resetPhenomena();
 
@@ -195,12 +199,13 @@ function storeCategory({ name, description }: CategoryDefinition): Category | { 
 
 const categoriesByName = () => [...categories].sort((a, b) => a.name.localeCompare(b.name));
 
-/** A new phenomenon starts with a refresh interval of 60 minutes and no smoothing, as the API's do. */
+/** A new phenomenon starts with a refresh interval of 60 minutes, no smoothing and no color stops, as the API's do. */
 function storePhenomenon(
   definition: PhenomenonDefinition,
   status: Phenomenon["status"] = "draft",
   refreshIntervalMinutes = 60,
   previousIndexWeightPercent: number | null = null,
+  indexColorStops: number[] | null = null,
 ): Phenomenon {
   const now = new Date().toISOString();
   const phenomenon: Phenomenon = {
@@ -208,6 +213,7 @@ function storePhenomenon(
     ...definition,
     refreshIntervalMinutes,
     previousIndexWeightPercent,
+    indexColorStops,
     status,
     revision: 1,
     createdAt: now,
@@ -402,13 +408,33 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
   if (route === "POST /__mock/phenomena") {
     // Stores phenomena as if an admin had defined them before the test.
     const { items } = await readJson<{
-      items: (PhenomenonDefinition & Partial<Pick<Phenomenon, "status" | "refreshIntervalMinutes" | "previousIndexWeightPercent">>)[];
+      items: (PhenomenonDefinition & Partial<Pick<Phenomenon, "status" | "refreshIntervalMinutes" | "previousIndexWeightPercent" | "indexColorStops">>)[];
     }>(request);
     return send(response, 200, {
-      items: items.map(({ status, refreshIntervalMinutes, previousIndexWeightPercent, ...definition }) =>
-        storePhenomenon(definition, status, refreshIntervalMinutes, previousIndexWeightPercent),
+      // A published or archived one gets color stops unless the test says otherwise, as the API requires them.
+      items: items.map(({ status, refreshIntervalMinutes, previousIndexWeightPercent, indexColorStops, ...definition }) =>
+        storePhenomenon(
+          definition,
+          status,
+          refreshIntervalMinutes,
+          previousIndexWeightPercent,
+          indexColorStops === undefined ? (status === undefined || status === "draft" ? null : [0, 10]) : indexColorStops,
+        ),
       ),
     });
+  }
+  if (route === "POST /__mock/indexes") {
+    // Stores a computation of a phenomenon's index, as if the API had just run one.
+    const index = await readJson<Omit<PhenomenonIndex, "computedAt" | "phenomenonRevision" | "partitionVersion"> & Partial<PhenomenonIndex>>(request);
+    const phenomenon = phenomena.find((candidate) => candidate.id === index.phenomenonId)!;
+    const stored: PhenomenonIndex = {
+      computedAt: "2026-12-01T14:05:00Z",
+      phenomenonRevision: phenomenon.revision,
+      partitionVersion: versions.at(-1)!.summary.number,
+      ...index,
+    };
+    indexes.set(index.phenomenonId, stored);
+    return send(response, 200, stored);
   }
   if (route === "POST /__mock/report-failure") {
     reportFailure = await readJson<ReportFailure>(request);
@@ -474,7 +500,7 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
     return send(response, 200, { items: categoriesByName() });
   }
 
-  const phenomenonRoute = url.pathname.match(/^\/phenomena(?:\/(\d+)(\/status)?)?$/);
+  const phenomenonRoute = url.pathname.match(/^\/phenomena(?:\/(\d+)(\/status|\/index)?)?$/);
   const reportRoute = url.pathname.match(/^\/phenomena\/(\d+)\/incident-reports$/);
   const categoryRoute = url.pathname.match(/^\/categories(?:\/(\d+))?$/);
   if (!url.pathname.startsWith("/accounts") && !url.pathname.startsWith("/region-partition/") && !phenomenonRoute && !reportRoute && !categoryRoute) {
@@ -497,7 +523,14 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
       return send(response, 200, { items });
     }
     const found = visible.find((phenomenon) => phenomenon.id === Number(phenomenonRoute[1]));
-    return found ? send(response, 200, found) : fail(response, 404, "phenomenon_not_found", "No such phenomenon.");
+    if (!found) {
+      return fail(response, 404, "phenomenon_not_found", "No such phenomenon.");
+    }
+    if (phenomenonRoute[2] === "/index") {
+      const index = indexes.get(found.id);
+      return index ? send(response, 200, index) : fail(response, 404, "index_not_computed", "Not computed yet.");
+    }
+    return send(response, 200, found);
   }
 
   const claims = claimsOf(request);
@@ -700,13 +733,21 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
         if (body.status === "published" && phenomenon.categoryId === undefined) {
           return send(response, 400, { code: "phenomenon_without_category", message: "No category.", details: { path: "/categoryId" } } satisfies ErrorBody);
         }
+        if (body.status === "published" && phenomenon.indexColorStops === null) {
+          return send(response, 400, { code: "phenomenon_without_index_color_stops", message: "No color stops.", details: { path: "/indexColorStops" } } satisfies ErrorBody);
+        }
         Object.assign(phenomenon, { status: body.status });
       } else {
-        const { name, description, characteristics, weightingFunction, refreshIntervalMinutes, previousIndexWeightPercent, categoryId } = body;
+        const { name, description, characteristics, weightingFunction, refreshIntervalMinutes, previousIndexWeightPercent, indexColorStops, categoryId } = body;
         // Omitted keeps the category, null clears it, as in the API.
         const nextCategory = categoryId === undefined ? phenomenon.categoryId : (categoryId ?? undefined);
         if (nextCategory === undefined && phenomenon.status !== "draft") {
           return send(response, 400, { code: "phenomenon_without_category", message: "No category.", details: { path: "/categoryId" } } satisfies ErrorBody);
+        }
+        // Omitted keeps the color stops, null clears them, which only a draft may be.
+        const nextStops = indexColorStops === undefined ? phenomenon.indexColorStops : indexColorStops;
+        if (nextStops === null && phenomenon.status !== "draft") {
+          return send(response, 400, { code: "phenomenon_without_index_color_stops", message: "No color stops.", details: { path: "/indexColorStops" } } satisfies ErrorBody);
         }
         // As the API does, a change without an index setting keeps the current one; null stops smoothing.
         Object.assign(phenomenon, {
@@ -716,6 +757,7 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
           weightingFunction,
           refreshIntervalMinutes: refreshIntervalMinutes ?? phenomenon.refreshIntervalMinutes,
           previousIndexWeightPercent: previousIndexWeightPercent === undefined ? phenomenon.previousIndexWeightPercent : previousIndexWeightPercent,
+          indexColorStops: nextStops,
         });
         if (nextCategory === undefined) {
           delete phenomenon.categoryId;
