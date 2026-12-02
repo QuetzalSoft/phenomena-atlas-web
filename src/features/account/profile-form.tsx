@@ -1,7 +1,7 @@
 "use client";
 
 import type { components } from "@quetzalsoft/phenomena-atlas-contract";
-import { useId, useState, type ChangeEvent, type FormEvent } from "react";
+import { useId, useState, useSyncExternalStore, type ChangeEvent, type FormEvent } from "react";
 import ui from "@/components/ui.module.css";
 import { RequestFailed } from "@/lib/api/request";
 import { profileFailureCopy } from "./profile-failure";
@@ -10,6 +10,21 @@ import styles from "./account.module.css";
 
 type Account = components["schemas"]["Account"];
 type ProfileValues = components["schemas"]["AccountProfile"];
+
+const noSubscription = () => () => {};
+
+/**
+ * False on the server and while the page hydrates, true after. The fields are controlled, so
+ * hydrating would replace anything typed before it with the saved details; they stay disabled
+ * until then instead.
+ */
+function useHydrated(): boolean {
+  return useSyncExternalStore(
+    noSubscription,
+    () => true,
+    () => false,
+  );
+}
 
 interface ProfileFormProps {
   account: Account;
@@ -31,6 +46,7 @@ export function ProfileForm({ account, save, onSaved, onCancel, testId }: Profil
   const [pending, setPending] = useState(false);
   const [saved, setSaved] = useState(false);
   const [failure, setFailure] = useState<RequestFailed | undefined>();
+  const hydrated = useHydrated();
 
   const field = (name: keyof ProfileValues) => ({
     id: `${id}-${name}`,
@@ -39,7 +55,7 @@ export function ProfileForm({ account, save, onSaved, onCancel, testId }: Profil
       setSaved(false);
       setValues((current) => ({ ...current, [name]: event.target.value }));
     },
-    disabled: pending,
+    disabled: pending || !hydrated,
     required: true,
   });
 
@@ -82,7 +98,7 @@ export function ProfileForm({ account, save, onSaved, onCancel, testId }: Profil
       </div>
 
       <div className={styles.formActions}>
-        <button type="submit" className={ui.button} disabled={pending}>
+        <button type="submit" className={ui.button} disabled={pending || !hydrated}>
           {pending ? "Saving..." : "Save"}
         </button>
         {onCancel && (
