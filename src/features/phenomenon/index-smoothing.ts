@@ -1,5 +1,5 @@
 // Smoothing a phenomenon's index: how much of the previous index each recomputation keeps.
-// See ADR 0019 in the system repository.
+// See ADR 0021 in the system repository.
 
 /** The smallest weight, in percent. From `PreviousIndexWeightPercent` in the contract. */
 export const minPreviousIndexWeightPercent = 1;
