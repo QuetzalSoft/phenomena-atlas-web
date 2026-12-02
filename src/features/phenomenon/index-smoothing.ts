@@ -1,49 +1,70 @@
-// Smoothing a phenomenon's index: how much of the previous index each recomputation keeps.
-// See ADR 0021 in the system repository.
+// Smoothing a phenomenon's index: how fast it forgets old reports, and the value a region
+// drifts towards while nothing is reported. See ADR 0021 and ADR 0024 in the system repository.
 
-/** The smallest weight, in percent. From `PreviousIndexWeightPercent` in the contract. */
-export const minPreviousIndexWeightPercent = 1;
-/** The largest weight, in percent. From `PreviousIndexWeightPercent` in the contract. */
-export const maxPreviousIndexWeightPercent = 99;
-/** What the field shows when smoothing is first turned on. */
-export const defaultPreviousIndexWeightPercent = 50;
+import type { components } from "@quetzalsoft/phenomena-atlas-contract";
+import { amountOf, durationText, type IntervalAmount, intervalText, minutesOf } from "./refresh-interval";
 
-/** Smoothing as an admin edits it. The weight is kept while it is off, so turning it back on restores it. */
+type IndexSmoothing = components["schemas"]["IndexSmoothing"];
+
+/** The shortest half-life, in minutes. From `IndexHalfLifeMinutes` in the contract. */
+export const minHalfLifeMinutes = 1;
+/** The longest half-life, in minutes: 365 days. From `IndexHalfLifeMinutes` in the contract. */
+export const maxHalfLifeMinutes = 525_600;
+/** What the fields show when smoothing is first turned on. */
+export const defaultHalfLifeMinutes = 1440;
+export const defaultRestValue = 0;
+
+/** Smoothing as an admin edits it. The values are kept while it is off, so turning it back on restores them. */
 export interface SmoothingDraft {
   enabled: boolean;
+  halfLife: IntervalAmount;
   /** Undefined while empty, NaN while not a number. */
-  percent: number | undefined;
+  rest: number | undefined;
 }
 
-export function smoothingOf(previousIndexWeightPercent: number | null): SmoothingDraft {
-  return previousIndexWeightPercent === null
-    ? { enabled: false, percent: defaultPreviousIndexWeightPercent }
-    : { enabled: true, percent: previousIndexWeightPercent };
+export function smoothingOf(smoothing: IndexSmoothing | null): SmoothingDraft {
+  return smoothing === null
+    ? { enabled: false, halfLife: amountOf(defaultHalfLifeMinutes), rest: defaultRestValue }
+    : { enabled: true, halfLife: amountOf(smoothing.halfLifeMinutes), rest: smoothing.restValue };
 }
 
-/** What a change sends: null when off, NaN while the weight is empty or not a number. */
-export function weightOf({ enabled, percent }: SmoothingDraft): number | null {
+/** What a change sends: null when off, and NaN in a field while it is empty or not a number. */
+export function indexSmoothingOf({ enabled, halfLife, rest }: SmoothingDraft): IndexSmoothing | null {
   if (!enabled) {
     return null;
   }
-  return percent === undefined ? Number.NaN : percent;
+  return { halfLifeMinutes: minutesOf(halfLife), restValue: rest === undefined ? Number.NaN : rest };
 }
 
-/** What is wrong with a weight, or undefined when the API would accept it. Null is always fine. */
-export function previousIndexWeightIssue(percent: number | null): string | undefined {
-  if (percent === null) {
-    return undefined;
+/** What is wrong with a half-life in minutes, or undefined when the API would accept it. */
+export function halfLifeIssue(minutes: number): string | undefined {
+  if (Number.isNaN(minutes)) {
+    return "Enter how long an old value takes to lose half its weight.";
   }
-  if (Number.isNaN(percent)) {
-    return "Enter how much of the previous index to keep.";
+  if (!Number.isInteger(minutes)) {
+    return "Use a whole number of minutes.";
   }
-  if (!Number.isInteger(percent) || percent < minPreviousIndexWeightPercent || percent > maxPreviousIndexWeightPercent) {
-    return "Use a whole percentage from 1 to 99.";
+  if (minutes < minHalfLifeMinutes || minutes > maxHalfLifeMinutes) {
+    return "Use a half-life from 1 minute to 365 days.";
   }
   return undefined;
 }
 
-/** How a weight blends, to read: "Each refresh keeps 70% of the previous index and adds 30% from the reports filed since." */
-export function smoothingText(percent: number): string {
-  return `Each refresh keeps ${percent}% of the previous index and adds ${100 - percent}% from the reports filed since.`;
+/** What is wrong with a rest value, or undefined when the API would accept it. */
+export function restValueIssue(rest: number): string | undefined {
+  return Number.isFinite(rest) ? undefined : "Enter the value a region drifts to while nothing is reported.";
+}
+
+const restFormat = new Intl.NumberFormat("en", { maximumFractionDigits: 6 });
+
+/**
+ * How smoothing behaves, to read: "With no new reports, a region's index moves halfway to 0
+ * every hour. A report filed 1 hour ago weighs half as much as one filed now."
+ */
+export function smoothingText({ halfLifeMinutes, restValue }: IndexSmoothing): string {
+  const every = intervalText(halfLifeMinutes).toLowerCase();
+  return (
+    `With no new reports, a region's index moves halfway to ${restFormat.format(restValue)} ${every}. ` +
+    `A report filed ${durationText(halfLifeMinutes)} ago weighs half as much as one filed now.`
+  );
 }

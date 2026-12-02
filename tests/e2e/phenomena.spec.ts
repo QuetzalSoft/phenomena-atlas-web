@@ -15,7 +15,7 @@ async function mock<T = unknown>(path: string, body: unknown = {}): Promise<T> {
 }
 
 async function seed(
-  ...items: (Definition & Partial<Pick<Phenomenon, "status" | "refreshIntervalMinutes" | "previousIndexWeightPercent" | "indexColorStops">>)[]
+  ...items: (Definition & Partial<Pick<Phenomenon, "status" | "refreshIntervalMinutes" | "indexSmoothing" | "indexColorStops">>)[]
 ): Promise<Phenomenon[]> {
   return (await mock<{ items: Phenomenon[] }>("phenomena", { items })).items;
 }
@@ -332,29 +332,39 @@ test("changing only the refresh interval leaves unsaved changes, and the same in
   await expect(saveBar(page)).toContainText("You have unsaved changes.");
 });
 
-test("smoothing starts off, and turning it on sends the weight of the previous index", async ({ page }) => {
+test("smoothing starts off, and turning it on sends the half-life in minutes and the rest value", async ({ page }) => {
   const [published] = await seed({ name: "Gender violence", description: "", characteristics: [severity], weightingFunction: perThousand, categoryId: (await seedCategories("Violence"))[0]!.id, status: "published" });
   await signIn(page, `/admin/phenomena/${published!.id}`);
-  const smoothing = refresh(page).getByLabel("Smooth with the previous index");
+  const smoothing = refresh(page).getByLabel("Let old reports fade");
   await expect(smoothing).not.toBeChecked();
   await expect(refresh(page).getByTestId("smoothing-text")).toHaveText("Every refresh computes the index from all of the phenomenon's reports.");
 
   await smoothing.check();
-  await expect(refresh(page).getByLabel("Weight of the previous index")).toHaveValue("50");
-  await refresh(page).getByLabel("Weight of the previous index").fill("70");
+  await expect(refresh(page).getByLabel("Half-life", { exact: true })).toHaveValue("1");
+  await expect(refresh(page).getByLabel("Half-life unit")).toHaveValue("days");
+  await expect(refresh(page).getByLabel("Rest value")).toHaveValue("0");
   await expect(refresh(page).getByTestId("smoothing-text")).toHaveText(
-    "Each refresh keeps 70% of the previous index and adds 30% from the reports filed since.",
+    "With no new reports, a region's index moves halfway to 0 every day. A report filed 1 day ago weighs half as much as one filed now.",
+  );
+
+  await refresh(page).getByLabel("Half-life", { exact: true }).fill("6");
+  await refresh(page).getByLabel("Half-life unit").selectOption("hours");
+  await refresh(page).getByLabel("Rest value").fill("1.5");
+  await expect(refresh(page).getByTestId("smoothing-text")).toHaveText(
+    "With no new reports, a region's index moves halfway to 1.5 every 6 hours. A report filed 6 hours ago weighs half as much as one filed now.",
   );
 
   const sent = page.waitForRequest((request) => request.method() === "PUT" && request.url().endsWith(`/phenomena/${published!.id}`));
   await saveBar(page).getByRole("button", { name: "Save" }).click();
-  expect((await sent).postDataJSON()).toMatchObject({ previousIndexWeightPercent: 70, refreshIntervalMinutes: 60 });
+  expect((await sent).postDataJSON()).toMatchObject({ indexSmoothing: { halfLifeMinutes: 360, restValue: 1.5 }, refreshIntervalMinutes: 60 });
   await expect(message(page)).toHaveText("Saved.");
-  expect((await stored(published!.id)).previousIndexWeightPercent).toBe(70);
+  expect((await stored(published!.id)).indexSmoothing).toEqual({ halfLifeMinutes: 360, restValue: 1.5 });
 
   await page.reload();
-  await expect(refresh(page).getByLabel("Smooth with the previous index")).toBeChecked();
-  await expect(refresh(page).getByLabel("Weight of the previous index")).toHaveValue("70");
+  await expect(refresh(page).getByLabel("Let old reports fade")).toBeChecked();
+  await expect(refresh(page).getByLabel("Half-life", { exact: true })).toHaveValue("6");
+  await expect(refresh(page).getByLabel("Half-life unit")).toHaveValue("hours");
+  await expect(refresh(page).getByLabel("Rest value")).toHaveValue("1.5");
 });
 
 test("turning smoothing off sends null, and turning it back on before saving is no change", async ({ page }) => {
@@ -365,26 +375,33 @@ test("turning smoothing off sends null, and turning it back on before saving is 
     weightingFunction: perThousand,
     categoryId: (await seedCategories("Violence"))[0]!.id,
     status: "published",
-    previousIndexWeightPercent: 80,
+    indexSmoothing: { halfLifeMinutes: 90, restValue: -2 },
   });
   await signIn(page, `/admin/phenomena/${published!.id}`);
-  const smoothing = refresh(page).getByLabel("Smooth with the previous index");
+  const smoothing = refresh(page).getByLabel("Let old reports fade");
 
   await smoothing.uncheck();
   await expect(saveBar(page)).toContainText("You have unsaved changes.");
   await smoothing.check();
-  await expect(refresh(page).getByLabel("Weight of the previous index")).toHaveValue("80");
+  await expect(refresh(page).getByLabel("Half-life", { exact: true })).toHaveValue("90");
+  await expect(refresh(page).getByLabel("Half-life unit")).toHaveValue("minutes");
+  await expect(refresh(page).getByLabel("Rest value")).toHaveValue("-2");
+  await expect(saveBar(page)).toHaveCount(0);
+
+  // The same half-life in another unit is no change either.
+  await refresh(page).getByLabel("Half-life", { exact: true }).fill("1.5");
+  await refresh(page).getByLabel("Half-life unit").selectOption("hours");
   await expect(saveBar(page)).toHaveCount(0);
 
   await smoothing.uncheck();
   const sent = page.waitForRequest((request) => request.method() === "PUT" && request.url().endsWith(`/phenomena/${published!.id}`));
   await saveBar(page).getByRole("button", { name: "Save" }).click();
-  expect((await sent).postDataJSON()).toMatchObject({ previousIndexWeightPercent: null });
+  expect((await sent).postDataJSON()).toMatchObject({ indexSmoothing: null });
   await expect(message(page)).toHaveText("Saved.");
-  expect((await stored(published!.id)).previousIndexWeightPercent).toBeNull();
+  expect((await stored(published!.id)).indexSmoothing).toBeNull();
 });
 
-test("a smoothing weight out of range is pointed out and cannot be saved", async ({ page }) => {
+test("a half-life out of range or an empty rest value is pointed out and cannot be saved", async ({ page }) => {
   const [published] = await seed({ name: "Gender violence", description: "", characteristics: [severity], weightingFunction: perThousand, categoryId: (await seedCategories("Violence"))[0]!.id, status: "published" });
   await signIn(page, `/admin/phenomena/${published!.id}`);
   const saves: string[] = [];
@@ -392,16 +409,19 @@ test("a smoothing weight out of range is pointed out and cannot be saved", async
     if (request.method() === "PUT") saves.push(request.url());
   });
 
-  await refresh(page).getByLabel("Smooth with the previous index").check();
-  await refresh(page).getByLabel("Weight of the previous index").fill("100");
+  await refresh(page).getByLabel("Let old reports fade").check();
+  await refresh(page).getByLabel("Half-life", { exact: true }).fill("400");
   await saveBar(page).getByRole("button", { name: "Save" }).click();
 
-  await expect(refresh(page).getByLabel("Weight of the previous index")).toHaveAttribute("aria-invalid", "true");
-  await expect(refresh(page).getByText("Use a whole percentage from 1 to 99.")).toBeVisible();
+  await expect(refresh(page).getByLabel("Half-life", { exact: true })).toHaveAttribute("aria-invalid", "true");
+  await expect(refresh(page).getByText("Use a half-life from 1 minute to 365 days.")).toBeVisible();
+  await expect(refresh(page).getByTestId("smoothing-text")).toHaveText("");
   await expect(saveBar(page).getByRole("button", { name: "Save" })).toBeDisabled();
 
-  await refresh(page).getByLabel("Weight of the previous index").fill("");
-  await expect(refresh(page).getByText("Enter how much of the previous index to keep.")).toBeVisible();
+  await refresh(page).getByLabel("Half-life", { exact: true }).fill("2");
+  await refresh(page).getByLabel("Rest value").fill("");
+  await expect(refresh(page).getByLabel("Rest value")).toHaveAttribute("aria-invalid", "true");
+  await expect(refresh(page).getByText("Enter the value a region drifts to while nothing is reported.")).toBeVisible();
   expect(saves).toEqual([]);
 });
 

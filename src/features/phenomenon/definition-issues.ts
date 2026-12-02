@@ -1,7 +1,7 @@
 import type { components } from "@quetzalsoft/phenomena-atlas-contract";
 import { keyPattern } from "./characteristic-draft";
 import { indexColorStopsIssue } from "./index-color-stops";
-import { previousIndexWeightIssue } from "./index-smoothing";
+import { halfLifeIssue, restValueIssue } from "./index-smoothing";
 import { refreshIntervalIssue } from "./refresh-interval";
 import { aggregateInfo, maxDepth, maxNodes, rootPath, size, type WeightingExpression } from "./weighting-tree";
 
@@ -39,10 +39,14 @@ export function findIssues(definition: Definition, status: Status): Issue[] {
       issues.push({ path: "/indexColorStops", message });
     }
   }
-  if (definition.previousIndexWeightPercent !== undefined) {
-    const message = previousIndexWeightIssue(definition.previousIndexWeightPercent);
-    if (message) {
-      issues.push({ path: "/previousIndexWeightPercent", message });
+  if (definition.indexSmoothing) {
+    const halfLife = halfLifeIssue(definition.indexSmoothing.halfLifeMinutes);
+    if (halfLife) {
+      issues.push({ path: "/indexSmoothing/halfLifeMinutes", message: halfLife });
+    }
+    const rest = restValueIssue(definition.indexSmoothing.restValue);
+    if (rest) {
+      issues.push({ path: "/indexSmoothing/restValue", message: rest });
     }
   }
 

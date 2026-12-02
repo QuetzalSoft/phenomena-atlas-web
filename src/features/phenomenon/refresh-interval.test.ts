@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   amountOf,
   defaultRefreshIntervalMinutes,
+  durationText,
   intervalText,
   maxRefreshIntervalMinutes,
   minRefreshIntervalMinutes,
@@ -71,5 +72,15 @@ describe("the interval as text", () => {
     expect(intervalText(90)).toBe("Every 90 minutes");
     expect(intervalText(43_200)).toBe("Every 30 days");
     expect(intervalText(1)).toBe("Every minute");
+  });
+});
+
+describe("a length of time as text", () => {
+  it("uses the largest unit, with its amount, singular or plural", () => {
+    expect(durationText(60)).toBe("1 hour");
+    expect(durationText(360)).toBe("6 hours");
+    expect(durationText(90)).toBe("90 minutes");
+    expect(durationText(1)).toBe("1 minute");
+    expect(durationText(2880)).toBe("2 days");
   });
 });

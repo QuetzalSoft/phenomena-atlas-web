@@ -16,7 +16,7 @@ import { type CharacteristicItem, CharacteristicsEditor } from "./characteristic
 import { findIssues } from "./definition-issues";
 import { NumberField } from "./number-field";
 import { type StopItem, stopItemsOf, stopsOf } from "./index-color-stops";
-import { previousIndexWeightIssue, type SmoothingDraft, smoothingOf, smoothingText, weightOf } from "./index-smoothing";
+import { halfLifeIssue, indexSmoothingOf, restValueIssue, type SmoothingDraft, smoothingOf, smoothingText } from "./index-smoothing";
 import { failureCopy, statusInfo } from "./phenomenon-copy";
 import { amountOf, type IntervalAmount, intervalText, type IntervalUnit, intervalUnits, minutesOf } from "./refresh-interval";
 import { StatusBadge } from "./status-badge";
@@ -30,10 +30,11 @@ type PhenomenonChange = components["schemas"]["PhenomenonChange"];
 /** What a save sends, but the revision it is based on. */
 type Change = Omit<PhenomenonChange, "baseRevision"> & {
   refreshIntervalMinutes: number;
-  previousIndexWeightPercent: number | null;
+  indexSmoothing: IndexSmoothing | null;
   indexColorStops: number[] | null;
   categoryId: number | null;
 };
+type IndexSmoothing = components["schemas"]["IndexSmoothing"];
 type Category = components["schemas"]["Category"];
 
 interface Draft {
@@ -64,7 +65,7 @@ function draftOf(phenomenon: Phenomenon): Draft {
     items: phenomenon.characteristics.map((characteristic) => ({ uid: nextUid(), value: characteristic, saved: characteristic, keyEdited: false })),
     weightingFunction: phenomenon.weightingFunction,
     refreshInterval: amountOf(phenomenon.refreshIntervalMinutes),
-    smoothing: smoothingOf(phenomenon.previousIndexWeightPercent),
+    smoothing: smoothingOf(phenomenon.indexSmoothing),
     colorStops: stopItemsOf(phenomenon.indexColorStops),
   };
 }
@@ -82,7 +83,7 @@ function changeOf(draft: Draft): Change {
     characteristics: draft.items.map((item) => item.value),
     weightingFunction: draft.weightingFunction,
     refreshIntervalMinutes: minutesOf(draft.refreshInterval),
-    previousIndexWeightPercent: weightOf(draft.smoothing),
+    indexSmoothing: indexSmoothingOf(draft.smoothing),
     indexColorStops: stopsOf(draft.colorStops),
   };
 }
@@ -95,7 +96,7 @@ function changeOfSaved(phenomenon: Phenomenon): Change {
     characteristics: phenomenon.characteristics,
     weightingFunction: phenomenon.weightingFunction,
     refreshIntervalMinutes: phenomenon.refreshIntervalMinutes,
-    previousIndexWeightPercent: phenomenon.previousIndexWeightPercent,
+    indexSmoothing: phenomenon.indexSmoothing,
     indexColorStops: phenomenon.indexColorStops,
   };
 }
@@ -126,7 +127,8 @@ export function PhenomenonEditor({ initial, categories: initialCategories }: { i
   const nameIssue = issues.get("/name");
   const intervalIssue = issues.get("/refreshIntervalMinutes");
   const categoryIssue = issues.get("/categoryId") ?? (problemPath === "/categoryId" ? message?.text : undefined);
-  const weightIssue = issues.get("/previousIndexWeightPercent");
+  const halfLifeIssueText = issues.get("/indexSmoothing/halfLifeMinutes");
+  const restIssue = issues.get("/indexSmoothing/restValue");
   const stopsIssue = issues.get("/indexColorStops") ?? (problemPath === "/indexColorStops" ? message?.text : undefined);
 
   const change = (patch: Partial<Draft>) => {
@@ -371,8 +373,9 @@ export function PhenomenonEditor({ initial, categories: initialCategories }: { i
           />
           <SmoothingField
             value={draft.smoothing}
-            percent={definition.previousIndexWeightPercent}
-            issue={weightIssue}
+            smoothing={definition.indexSmoothing}
+            halfLifeIssue={halfLifeIssueText}
+            restIssue={restIssue}
             disabled={busy}
             onChange={(smoothing) => change({ smoothing })}
           />
@@ -473,53 +476,75 @@ function RefreshIntervalField({ value, minutes, issue, disabled, onChange }: Ref
 
 interface SmoothingFieldProps {
   value: SmoothingDraft;
-  /** What a save sends: null when off, NaN while the weight is not a number. */
-  percent: number | null;
-  issue: string | undefined;
+  /** What a save sends: null when off, NaN in a field while it is not a number. */
+  smoothing: IndexSmoothing | null;
+  halfLifeIssue: string | undefined;
+  restIssue: string | undefined;
   disabled: boolean;
   onChange: (value: SmoothingDraft) => void;
 }
 
-/** A switch, and the weight of the previous index while it is on. */
-function SmoothingField({ value, percent, issue, disabled, onChange }: SmoothingFieldProps) {
-  const describedBy = issue ? "smoothing-issue" : "smoothing-text";
+/** A switch, and while it is on, the half-life and the rest value. */
+function SmoothingField({ value, smoothing, halfLifeIssue: halfLifeError, restIssue, disabled, onChange }: SmoothingFieldProps) {
+  const valid = smoothing !== null && halfLifeIssue(smoothing.halfLifeMinutes) === undefined && restValueIssue(smoothing.restValue) === undefined;
   return (
     <div className={styles.smoothing}>
       <label className={styles.check}>
         <input type="checkbox" checked={value.enabled} disabled={disabled} onChange={(event) => onChange({ ...value, enabled: event.target.checked })} />
-        Smooth with the previous index
+        Let old reports fade
       </label>
       {value.enabled ? (
-        <div className={styles.field}>
-          <label htmlFor="smoothing-percent">Weight of the previous index</label>
-          <div className={styles.percentRow}>
-            <NumberField
-              id="smoothing-percent"
-              className={styles.input}
-              value={value.percent}
-              min={1}
-              max={99}
-              step={1}
-              inputMode="numeric"
-              disabled={disabled}
-              aria-invalid={!!issue || undefined}
-              aria-describedby={`${describedBy} smoothing-note`}
-              onValueChange={(next) => onChange({ ...value, percent: next })}
-            />
-            <span className={styles.unit} aria-hidden="true">%</span>
+        <>
+          <div className={styles.smoothingFields}>
+            <div className={styles.field}>
+              <label htmlFor="half-life-amount">Half-life</label>
+              <div className={styles.intervalRow}>
+                <NumberField
+                  id="half-life-amount"
+                  className={styles.input}
+                  value={value.halfLife.amount}
+                  min={0}
+                  disabled={disabled}
+                  aria-invalid={!!halfLifeError || undefined}
+                  aria-describedby={halfLifeError ? "half-life-issue" : "smoothing-text"}
+                  onValueChange={(amount) => onChange({ ...value, halfLife: { ...value.halfLife, amount } })}
+                />
+                <select
+                  className={styles.input}
+                  aria-label="Half-life unit"
+                  value={value.halfLife.unit}
+                  disabled={disabled}
+                  onChange={(event) => onChange({ ...value, halfLife: { ...value.halfLife, unit: event.target.value as IntervalUnit } })}
+                >
+                  {[...intervalUnits].reverse().map((info) => (
+                    <option key={info.unit} value={info.unit}>{info.plural}</option>
+                  ))}
+                </select>
+              </div>
+              {halfLifeError && <span id="half-life-issue" className={styles.errorText}>{halfLifeError}</span>}
+            </div>
+            <div className={styles.field}>
+              <label htmlFor="rest-value">Rest value</label>
+              <NumberField
+                id="rest-value"
+                className={`${styles.input} ${styles.restInput}`}
+                value={value.rest}
+                disabled={disabled}
+                aria-invalid={!!restIssue || undefined}
+                aria-describedby={restIssue ? "rest-issue" : "smoothing-text"}
+                onValueChange={(rest) => onChange({ ...value, rest })}
+              />
+              {restIssue && <span id="rest-issue" className={styles.errorText}>{restIssue}</span>}
+            </div>
           </div>
-          {issue ? (
-            <span id="smoothing-issue" className={styles.errorText}>{issue}</span>
-          ) : (
-            <span id="smoothing-text" className={styles.hint} data-testid="smoothing-text">
-              {percent !== null && previousIndexWeightIssue(percent) === undefined ? smoothingText(percent) : ""}
-            </span>
-          )}
-          <span id="smoothing-note" className={styles.hint}>
-            Older reports fade faster with a lower percentage or a shorter interval. Changing the weighting function, a choice&apos;s weights or the
-            regions starts again from every report.
+          <span id="smoothing-text" className={styles.hint} data-testid="smoothing-text">
+            {valid ? smoothingText(smoothing) : ""}
           </span>
-        </div>
+          <span className={styles.hint}>
+            Each refresh blends the reports filed since the previous one with the index so far. Pick a rest value that means calm for this phenomenon,
+            such as 0. Changing the weighting function, a choice&apos;s weights or the regions starts again from every report.
+          </span>
+        </>
       ) : (
         <span className={styles.hint} data-testid="smoothing-text">Every refresh computes the index from all of the phenomenon&apos;s reports.</span>
       )}
