@@ -77,7 +77,7 @@ export interface SeedAccount {
 }
 
 const port = Number(process.env.MOCK_API_PORT ?? 8100);
-const webOrigin = process.env.WEB_ORIGIN ?? "http://localhost:3100";
+const webOrigin = process.env.WEB_ORIGIN ?? "http://localhost:3200";
 /** Usernames that get the admin role on their first call, as the seeded first admin does. */
 const admins = new Set(["admin"]);
 

@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const webPort = 3100;
+const webPort = 3200;
 const webUrl = `http://localhost:${webPort}`;
 const mockApiPort = 8100;
 const mockApiUrl = `http://localhost:${mockApiPort}`;
@@ -29,8 +29,8 @@ export default defineConfig({
     },
     {
       // A real Keycloak, on the image the API's compose.yaml uses. The realm is the API
-      // repository's keycloak/phenomena-atlas-realm.json with the web client on :3100;
-      // keep the two in step.
+      // repository's keycloak/phenomena-atlas-realm.json with the web client on :3200; keep
+      // the two in step. Not :3100, where the API's pg-boss dashboard runs.
       command: [
         "docker run --rm --name phenomena-atlas-web-e2e-keycloak",
         `-p ${keycloakPort}:8080`,
