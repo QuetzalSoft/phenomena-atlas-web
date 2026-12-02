@@ -792,6 +792,11 @@ textarea.input {
   align-items: flex-start;
 }
 
+/* The half-life row is as wide as the refresh interval row above it. */
+.smoothingFields > .field:first-child {
+  flex: 0 1 320px;
+}
+
 .restInput {
   max-width: 140px;
 }
