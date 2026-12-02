@@ -29,7 +29,10 @@ async function Phenomena() {
   if (viewer.state !== "signed-in") {
     return null;
   }
-  const result = await viewer.api.GET("/phenomena", { cache: "no-store" }).catch(() => undefined);
+  const [result, categories] = await Promise.all([
+    viewer.api.GET("/phenomena", { cache: "no-store" }).catch(() => undefined),
+    viewer.api.GET("/categories", { cache: "no-store" }).catch(() => undefined),
+  ]);
   if (!result?.data) {
     return (
       <div className={styles.sections}>
@@ -37,5 +40,6 @@ async function Phenomena() {
       </div>
     );
   }
-  return <PhenomenaList phenomena={result.data.items} />;
+  // Without the categories the list still works; the column then says they could not be loaded.
+  return <PhenomenaList phenomena={result.data.items} categories={categories?.data?.items} />;
 }

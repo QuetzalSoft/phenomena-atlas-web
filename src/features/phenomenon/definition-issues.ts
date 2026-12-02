@@ -22,6 +22,9 @@ export function findIssues(definition: Definition, status: Status): Issue[] {
   if (definition.name.trim() === "") {
     issues.push({ path: "/name", message: "Give the phenomenon a name." });
   }
+  if (definition.categoryId == null && status !== "draft") {
+    issues.push({ path: "/categoryId", message: "Choose a category. A published or archived phenomenon needs one." });
+  }
   if (definition.refreshIntervalMinutes !== undefined) {
     const message = refreshIntervalIssue(definition.refreshIntervalMinutes);
     if (message) {
@@ -48,7 +51,7 @@ export function findIssues(definition: Definition, status: Status): Issue[] {
     if (characteristic.type === "text" && !(Number.isInteger(characteristic.maxLength) && characteristic.maxLength >= 1 && characteristic.maxLength <= 5000)) {
       issues.push({ path: `${path}/maxLength`, message: "Use a whole number from 1 to 5000." });
     }
-    if (characteristic.type === "category") {
+    if (characteristic.type === "choice") {
       const optionKeys = new Set<string>();
       for (const [optionIndex, option] of characteristic.options.entries()) {
         const optionPath = `${path}/options/${optionIndex}`;

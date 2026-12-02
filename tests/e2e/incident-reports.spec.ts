@@ -29,7 +29,7 @@ async function signIn(page: Page, path: string, username = "dev") {
 
 const victims: Characteristic = { type: "number", key: "victims", label: "Victims", description: "People directly affected.", required: true, retired: false, integer: true, minimum: 1, unit: "people" };
 const severity: Characteristic = {
-  type: "category",
+  type: "choice",
   key: "severity",
   label: "Severity",
   required: true,

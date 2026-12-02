@@ -7,7 +7,7 @@ type Characteristic = components["schemas"]["Characteristic"];
 const victims: Characteristic = { type: "number", key: "victims", label: "Victims", required: true, retired: false, integer: true, minimum: 1, maximum: 9, unit: "people" };
 const weapon: Characteristic = { type: "boolean", key: "weapon", label: "Weapon", required: false, retired: false };
 const severity: Characteristic = {
-  type: "category",
+  type: "choice",
   key: "severity",
   label: "Severity",
   required: true,

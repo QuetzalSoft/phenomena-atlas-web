@@ -58,7 +58,7 @@ export function findIssues(draft: ReportDraft, characteristics: readonly Charact
       if (typeof value === "number") {
         issues.set(path, "Enter a number.");
       } else if (characteristic.required) {
-        issues.set(path, characteristic.type === "boolean" || characteristic.type === "category" ? "Choose an answer." : "This one is required.");
+        issues.set(path, characteristic.type === "boolean" || characteristic.type === "choice" ? "Choose an answer." : "This one is required.");
       }
       continue;
     }
@@ -101,7 +101,7 @@ export function displayValue(characteristic: Characteristic | undefined, value: 
   if (typeof value === "boolean") {
     return value ? "Yes" : "No";
   }
-  if (characteristic?.type === "category") {
+  if (characteristic?.type === "choice") {
     return characteristic.options.find((option) => option.key === value)?.label ?? String(value);
   }
   if (characteristic?.type === "number" && typeof value === "number") {

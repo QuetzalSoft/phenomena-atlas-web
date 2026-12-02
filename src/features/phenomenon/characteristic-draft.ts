@@ -2,12 +2,12 @@ import type { components } from "@quetzalsoft/phenomena-atlas-contract";
 
 export type Characteristic = components["schemas"]["Characteristic"];
 export type CharacteristicType = Characteristic["type"];
-export type CategoryOption = components["schemas"]["CategoryOption"];
+export type ChoiceOption = components["schemas"]["ChoiceOption"];
 
 export const characteristicTypeInfo: Record<CharacteristicType, { label: string; usableInFunction: boolean; description: string }> = {
   number: { label: "Number", usableInFunction: true, description: "A quantity, such as the number of victims." },
   boolean: { label: "Yes / no", usableInFunction: true, description: "Counts as 1 for yes and 0 for no." },
-  category: { label: "Category", usableInFunction: true, description: "One of a list of options, each with a weight." },
+  choice: { label: "Choice", usableInFunction: true, description: "One of a list of options, each with a weight." },
   text: { label: "Text", usableInFunction: false, description: "Free text. Not usable in the weighting function." },
   date: { label: "Date", usableInFunction: false, description: "A calendar date. Not usable in the weighting function." },
 };
@@ -65,7 +65,7 @@ export function withType(characteristic: Characteristic, type: CharacteristicTyp
       return { type, ...fields, integer: false };
     case "boolean":
       return { type, ...fields };
-    case "category":
+    case "choice":
       return { type, ...fields, options: [{ key: "option_1", label: "Option 1", weight: 1, retired: false }] };
     case "text":
       return { type, ...fields, maxLength: 500 };
@@ -78,7 +78,7 @@ export function newCharacteristic(taken: Iterable<string>): Characteristic {
   return withType({ type: "boolean", key: uniqueKey("", taken, "characteristic"), label: "", required: false, retired: false }, "number");
 }
 
-export function newOption(options: readonly CategoryOption[]): CategoryOption {
+export function newOption(options: readonly ChoiceOption[]): ChoiceOption {
   const position = options.length + 1;
   return {
     key: uniqueKey("", options.map((option) => option.key), `option_${position}`),
