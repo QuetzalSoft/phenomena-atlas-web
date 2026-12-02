@@ -195,10 +195,24 @@ function storeCategory({ name, description }: CategoryDefinition): Category | { 
 
 const categoriesByName = () => [...categories].sort((a, b) => a.name.localeCompare(b.name));
 
-/** A new phenomenon starts with a refresh interval of 60 minutes, as the API's do. */
-function storePhenomenon(definition: PhenomenonDefinition, status: Phenomenon["status"] = "draft", refreshIntervalMinutes = 60): Phenomenon {
+/** A new phenomenon starts with a refresh interval of 60 minutes and no smoothing, as the API's do. */
+function storePhenomenon(
+  definition: PhenomenonDefinition,
+  status: Phenomenon["status"] = "draft",
+  refreshIntervalMinutes = 60,
+  previousIndexWeightPercent: number | null = null,
+): Phenomenon {
   const now = new Date().toISOString();
-  const phenomenon: Phenomenon = { id: nextPhenomenonId++, ...definition, refreshIntervalMinutes, status, revision: 1, createdAt: now, updatedAt: now };
+  const phenomenon: Phenomenon = {
+    id: nextPhenomenonId++,
+    ...definition,
+    refreshIntervalMinutes,
+    previousIndexWeightPercent,
+    status,
+    revision: 1,
+    createdAt: now,
+    updatedAt: now,
+  };
   phenomena.push(phenomenon);
   return phenomenon;
 }
@@ -387,9 +401,13 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
   }
   if (route === "POST /__mock/phenomena") {
     // Stores phenomena as if an admin had defined them before the test.
-    const { items } = await readJson<{ items: (PhenomenonDefinition & Partial<Pick<Phenomenon, "status" | "refreshIntervalMinutes">>)[] }>(request);
+    const { items } = await readJson<{
+      items: (PhenomenonDefinition & Partial<Pick<Phenomenon, "status" | "refreshIntervalMinutes" | "previousIndexWeightPercent">>)[];
+    }>(request);
     return send(response, 200, {
-      items: items.map(({ status, refreshIntervalMinutes, ...definition }) => storePhenomenon(definition, status, refreshIntervalMinutes)),
+      items: items.map(({ status, refreshIntervalMinutes, previousIndexWeightPercent, ...definition }) =>
+        storePhenomenon(definition, status, refreshIntervalMinutes, previousIndexWeightPercent),
+      ),
     });
   }
   if (route === "POST /__mock/report-failure") {
@@ -684,14 +702,21 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
         }
         Object.assign(phenomenon, { status: body.status });
       } else {
-        const { name, description, characteristics, weightingFunction, refreshIntervalMinutes, categoryId } = body;
+        const { name, description, characteristics, weightingFunction, refreshIntervalMinutes, previousIndexWeightPercent, categoryId } = body;
         // Omitted keeps the category, null clears it, as in the API.
         const nextCategory = categoryId === undefined ? phenomenon.categoryId : (categoryId ?? undefined);
         if (nextCategory === undefined && phenomenon.status !== "draft") {
           return send(response, 400, { code: "phenomenon_without_category", message: "No category.", details: { path: "/categoryId" } } satisfies ErrorBody);
         }
-        // As the API does, a change without an interval keeps the current one.
-        Object.assign(phenomenon, { name, description, characteristics, weightingFunction, refreshIntervalMinutes: refreshIntervalMinutes ?? phenomenon.refreshIntervalMinutes });
+        // As the API does, a change without an index setting keeps the current one; null stops smoothing.
+        Object.assign(phenomenon, {
+          name,
+          description,
+          characteristics,
+          weightingFunction,
+          refreshIntervalMinutes: refreshIntervalMinutes ?? phenomenon.refreshIntervalMinutes,
+          previousIndexWeightPercent: previousIndexWeightPercent === undefined ? phenomenon.previousIndexWeightPercent : previousIndexWeightPercent,
+        });
         if (nextCategory === undefined) {
           delete phenomenon.categoryId;
         } else {

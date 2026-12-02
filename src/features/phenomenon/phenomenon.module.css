@@ -775,3 +775,29 @@ textarea.input {
   flex: 0 0 auto;
   width: auto;
 }
+
+/* Smoothing: a switch, then the weight of the previous index. */
+.smoothing {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.percentRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 140px;
+}
+
+.percentRow > input {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.unit {
+  color: var(--text-muted);
+  font-size: 14px;
+}

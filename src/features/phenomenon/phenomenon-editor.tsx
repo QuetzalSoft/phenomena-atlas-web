@@ -14,6 +14,7 @@ import { newCharacteristic } from "./characteristic-draft";
 import { type CharacteristicItem, CharacteristicsEditor } from "./characteristics-editor";
 import { findIssues } from "./definition-issues";
 import { NumberField } from "./number-field";
+import { previousIndexWeightIssue, type SmoothingDraft, smoothingOf, smoothingText, weightOf } from "./index-smoothing";
 import { failureCopy, statusInfo } from "./phenomenon-copy";
 import { amountOf, type IntervalAmount, intervalText, type IntervalUnit, intervalUnits, minutesOf } from "./refresh-interval";
 import { StatusBadge } from "./status-badge";
@@ -25,7 +26,11 @@ type Phenomenon = components["schemas"]["Phenomenon"];
 type Status = components["schemas"]["PhenomenonStatus"];
 type PhenomenonChange = components["schemas"]["PhenomenonChange"];
 /** What a save sends, but the revision it is based on. */
-type Change = Omit<PhenomenonChange, "baseRevision"> & { refreshIntervalMinutes: number; categoryId: number | null };
+type Change = Omit<PhenomenonChange, "baseRevision"> & {
+  refreshIntervalMinutes: number;
+  previousIndexWeightPercent: number | null;
+  categoryId: number | null;
+};
 type Category = components["schemas"]["Category"];
 
 interface Draft {
@@ -35,6 +40,7 @@ interface Draft {
   items: CharacteristicItem[];
   weightingFunction: WeightingExpression;
   refreshInterval: IntervalAmount;
+  smoothing: SmoothingDraft;
 }
 
 interface Message {
@@ -54,13 +60,14 @@ function draftOf(phenomenon: Phenomenon): Draft {
     items: phenomenon.characteristics.map((characteristic) => ({ uid: nextUid(), value: characteristic, saved: characteristic, keyEdited: false })),
     weightingFunction: phenomenon.weightingFunction,
     refreshInterval: amountOf(phenomenon.refreshIntervalMinutes),
+    smoothing: smoothingOf(phenomenon.previousIndexWeightPercent),
   };
 }
 
 /**
- * The change a save sends. It always carries the refresh interval and the category, so the
- * API never falls back to keeping the current ones. NaN while the interval field holds no
- * number; null for no category.
+ * The change a save sends. It always carries the index settings and the category, so the
+ * API never falls back to keeping the current ones. NaN while a number field holds no number;
+ * null for no category.
  */
 function changeOf(draft: Draft): Change {
   return {
@@ -70,6 +77,7 @@ function changeOf(draft: Draft): Change {
     characteristics: draft.items.map((item) => item.value),
     weightingFunction: draft.weightingFunction,
     refreshIntervalMinutes: minutesOf(draft.refreshInterval),
+    previousIndexWeightPercent: weightOf(draft.smoothing),
   };
 }
 
@@ -81,6 +89,7 @@ function changeOfSaved(phenomenon: Phenomenon): Change {
     characteristics: phenomenon.characteristics,
     weightingFunction: phenomenon.weightingFunction,
     refreshIntervalMinutes: phenomenon.refreshIntervalMinutes,
+    previousIndexWeightPercent: phenomenon.previousIndexWeightPercent,
   };
 }
 
@@ -110,6 +119,7 @@ export function PhenomenonEditor({ initial, categories: initialCategories }: { i
   const nameIssue = issues.get("/name");
   const intervalIssue = issues.get("/refreshIntervalMinutes");
   const categoryIssue = issues.get("/categoryId") ?? (problemPath === "/categoryId" ? message?.text : undefined);
+  const weightIssue = issues.get("/previousIndexWeightPercent");
 
   const change = (patch: Partial<Draft>) => {
     setDraft((current) => ({ ...current, ...patch }));
@@ -349,6 +359,13 @@ export function PhenomenonEditor({ initial, categories: initialCategories }: { i
             disabled={busy}
             onChange={(refreshInterval) => change({ refreshInterval })}
           />
+          <SmoothingField
+            value={draft.smoothing}
+            percent={definition.previousIndexWeightPercent}
+            issue={weightIssue}
+            disabled={busy}
+            onChange={(smoothing) => change({ smoothing })}
+          />
         </section>
       </div>
 
@@ -422,6 +439,62 @@ function RefreshIntervalField({ value, minutes, issue, disabled, onChange }: Ref
         <span id="refresh-text" className={styles.hint} data-testid="refresh-interval-text">
           {Number.isInteger(minutes) ? intervalText(minutes) : ""}
         </span>
+      )}
+    </div>
+  );
+}
+
+interface SmoothingFieldProps {
+  value: SmoothingDraft;
+  /** What a save sends: null when off, NaN while the weight is not a number. */
+  percent: number | null;
+  issue: string | undefined;
+  disabled: boolean;
+  onChange: (value: SmoothingDraft) => void;
+}
+
+/** A switch, and the weight of the previous index while it is on. */
+function SmoothingField({ value, percent, issue, disabled, onChange }: SmoothingFieldProps) {
+  const describedBy = issue ? "smoothing-issue" : "smoothing-text";
+  return (
+    <div className={styles.smoothing}>
+      <label className={styles.check}>
+        <input type="checkbox" checked={value.enabled} disabled={disabled} onChange={(event) => onChange({ ...value, enabled: event.target.checked })} />
+        Smooth with the previous index
+      </label>
+      {value.enabled ? (
+        <div className={styles.field}>
+          <label htmlFor="smoothing-percent">Weight of the previous index</label>
+          <div className={styles.percentRow}>
+            <NumberField
+              id="smoothing-percent"
+              className={styles.input}
+              value={value.percent}
+              min={1}
+              max={99}
+              step={1}
+              inputMode="numeric"
+              disabled={disabled}
+              aria-invalid={!!issue || undefined}
+              aria-describedby={`${describedBy} smoothing-note`}
+              onValueChange={(next) => onChange({ ...value, percent: next })}
+            />
+            <span className={styles.unit} aria-hidden="true">%</span>
+          </div>
+          {issue ? (
+            <span id="smoothing-issue" className={styles.errorText}>{issue}</span>
+          ) : (
+            <span id="smoothing-text" className={styles.hint} data-testid="smoothing-text">
+              {percent !== null && previousIndexWeightIssue(percent) === undefined ? smoothingText(percent) : ""}
+            </span>
+          )}
+          <span id="smoothing-note" className={styles.hint}>
+            Older reports fade faster with a lower percentage or a shorter interval. Changing the weighting function, a choice&apos;s weights or the
+            regions starts again from every report.
+          </span>
+        </div>
+      ) : (
+        <span className={styles.hint} data-testid="smoothing-text">Every refresh computes the index from all of the phenomenon&apos;s reports.</span>
       )}
     </div>
   );
