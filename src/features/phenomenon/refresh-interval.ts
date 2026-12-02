@@ -64,3 +64,10 @@ export function intervalText(minutes: number): string {
   const info = infoOf(unit);
   return amount === 1 ? `Every ${info.singular}` : `Every ${amount} ${info.plural}`;
 }
+
+/** A length of time to read: "1 hour", "6 hours", "90 minutes". */
+export function durationText(minutes: number): string {
+  const { amount, unit } = amountOf(minutes);
+  const info = infoOf(unit);
+  return `${amount} ${amount === 1 ? info.singular : info.plural}`;
+}

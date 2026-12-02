@@ -211,7 +211,7 @@ function storePhenomenon(
   definition: PhenomenonDefinition,
   status: Phenomenon["status"] = "draft",
   refreshIntervalMinutes = 60,
-  previousIndexWeightPercent: number | null = null,
+  indexSmoothing: Phenomenon["indexSmoothing"] = null,
   indexColorStops: number[] | null = null,
 ): Phenomenon {
   const now = new Date().toISOString();
@@ -219,7 +219,7 @@ function storePhenomenon(
     id: nextPhenomenonId++,
     ...definition,
     refreshIntervalMinutes,
-    previousIndexWeightPercent,
+    indexSmoothing,
     indexColorStops,
     status,
     revision: 1,
@@ -415,16 +415,16 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
   if (route === "POST /__mock/phenomena") {
     // Stores phenomena as if an admin had defined them before the test.
     const { items } = await readJson<{
-      items: (PhenomenonDefinition & Partial<Pick<Phenomenon, "status" | "refreshIntervalMinutes" | "previousIndexWeightPercent" | "indexColorStops">>)[];
+      items: (PhenomenonDefinition & Partial<Pick<Phenomenon, "status" | "refreshIntervalMinutes" | "indexSmoothing" | "indexColorStops">>)[];
     }>(request);
     return send(response, 200, {
       // A published or archived one gets color stops unless the test says otherwise, as the API requires them.
-      items: items.map(({ status, refreshIntervalMinutes, previousIndexWeightPercent, indexColorStops, ...definition }) =>
+      items: items.map(({ status, refreshIntervalMinutes, indexSmoothing, indexColorStops, ...definition }) =>
         storePhenomenon(
           definition,
           status,
           refreshIntervalMinutes,
-          previousIndexWeightPercent,
+          indexSmoothing,
           indexColorStops === undefined ? (status === undefined || status === "draft" ? null : [0, 10]) : indexColorStops,
         ),
       ),
@@ -768,7 +768,7 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
         }
         Object.assign(phenomenon, { status: body.status });
       } else {
-        const { name, description, characteristics, weightingFunction, refreshIntervalMinutes, previousIndexWeightPercent, indexColorStops, categoryId } = body;
+        const { name, description, characteristics, weightingFunction, refreshIntervalMinutes, indexSmoothing, indexColorStops, categoryId } = body;
         // Omitted keeps the category, null clears it, as in the API.
         const nextCategory = categoryId === undefined ? phenomenon.categoryId : (categoryId ?? undefined);
         if (nextCategory === undefined && phenomenon.status !== "draft") {
@@ -786,7 +786,7 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
           characteristics,
           weightingFunction,
           refreshIntervalMinutes: refreshIntervalMinutes ?? phenomenon.refreshIntervalMinutes,
-          previousIndexWeightPercent: previousIndexWeightPercent === undefined ? phenomenon.previousIndexWeightPercent : previousIndexWeightPercent,
+          indexSmoothing: indexSmoothing === undefined ? phenomenon.indexSmoothing : indexSmoothing,
           indexColorStops: nextStops,
         });
         if (nextCategory === undefined) {

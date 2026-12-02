@@ -1,35 +1,47 @@
 import { describe, expect, it } from "vitest";
-import { previousIndexWeightIssue, smoothingOf, smoothingText, weightOf } from "./index-smoothing";
+import { halfLifeIssue, indexSmoothingOf, restValueIssue, smoothingOf, smoothingText } from "./index-smoothing";
 
 describe("index smoothing", () => {
-  it("starts off with the default weight ready, or on with the saved one", () => {
-    expect(smoothingOf(null)).toEqual({ enabled: false, percent: 50 });
-    expect(smoothingOf(70)).toEqual({ enabled: true, percent: 70 });
+  it("starts off with a day and 0 ready, or on with the saved values in the largest exact unit", () => {
+    expect(smoothingOf(null)).toEqual({ enabled: false, halfLife: { amount: 1, unit: "days" }, rest: 0 });
+    expect(smoothingOf({ halfLifeMinutes: 360, restValue: 2.5 })).toEqual({ enabled: true, halfLife: { amount: 6, unit: "hours" }, rest: 2.5 });
   });
 
-  it("sends null when off, whatever weight is kept, and NaN while the weight is empty", () => {
-    expect(weightOf({ enabled: false, percent: 70 })).toBeNull();
-    expect(weightOf({ enabled: true, percent: 70 })).toBe(70);
-    expect(weightOf({ enabled: true, percent: undefined })).toBeNaN();
+  it("sends null when off, whatever values are kept, the half-life in minutes when on, and NaN while a field is empty", () => {
+    expect(indexSmoothingOf({ enabled: false, halfLife: { amount: 2, unit: "hours" }, rest: 1 })).toBeNull();
+    expect(indexSmoothingOf({ enabled: true, halfLife: { amount: 2, unit: "hours" }, rest: -1 })).toEqual({ halfLifeMinutes: 120, restValue: -1 });
+    const empty = indexSmoothingOf({ enabled: true, halfLife: { amount: undefined, unit: "hours" }, rest: undefined });
+    expect(empty?.halfLifeMinutes).toBeNaN();
+    expect(empty?.restValue).toBeNaN();
   });
 
-  it("accepts null and whole percentages from 1 to 99", () => {
-    for (const percent of [null, 1, 50, 99]) {
-      expect(previousIndexWeightIssue(percent)).toBeUndefined();
+  it("accepts whole half-lives from 1 minute to 365 days", () => {
+    for (const minutes of [1, 90, 525_600]) {
+      expect(halfLifeIssue(minutes)).toBeUndefined();
     }
   });
 
-  it("asks for a weight while it is empty or not a number", () => {
-    expect(previousIndexWeightIssue(Number.NaN)).toBe("Enter how much of the previous index to keep.");
-  });
-
-  it("refuses 0, 100 and fractions", () => {
-    for (const percent of [0, 100, 50.5, -3]) {
-      expect(previousIndexWeightIssue(percent)).toBe("Use a whole percentage from 1 to 99.");
+  it("asks for a half-life while it is empty, and refuses fractions of a minute and values out of range", () => {
+    expect(halfLifeIssue(Number.NaN)).toBe("Enter how long an old value takes to lose half its weight.");
+    expect(halfLifeIssue(1.5)).toBe("Use a whole number of minutes.");
+    for (const minutes of [0, -60, 525_601]) {
+      expect(halfLifeIssue(minutes)).toBe("Use a half-life from 1 minute to 365 days.");
     }
   });
 
-  it("explains the blend", () => {
-    expect(smoothingText(70)).toBe("Each refresh keeps 70% of the previous index and adds 30% from the reports filed since.");
+  it("accepts any finite rest value and asks for one while it is empty", () => {
+    for (const rest of [0, -4.5, 1e6]) {
+      expect(restValueIssue(rest)).toBeUndefined();
+    }
+    expect(restValueIssue(Number.NaN)).toBe("Enter the value a region drifts to while nothing is reported.");
+  });
+
+  it("explains the pace in the unit the admin reads", () => {
+    expect(smoothingText({ halfLifeMinutes: 60, restValue: 0 })).toBe(
+      "With no new reports, a region's index moves halfway to 0 every hour. A report filed 1 hour ago weighs half as much as one filed now.",
+    );
+    expect(smoothingText({ halfLifeMinutes: 2880, restValue: 1.25 })).toBe(
+      "With no new reports, a region's index moves halfway to 1.25 every 2 days. A report filed 2 days ago weighs half as much as one filed now.",
+    );
   });
 });
