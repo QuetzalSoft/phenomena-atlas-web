@@ -13,9 +13,11 @@ import { StatusBadge } from "./status-badge";
 import styles from "./phenomenon.module.css";
 
 type Phenomenon = components["schemas"]["Phenomenon"];
+type Category = components["schemas"]["Category"];
 
 /** Every phenomenon, by name, and a way to start a new one. */
-export function PhenomenaList({ phenomena }: { phenomena: Phenomenon[] }) {
+export function PhenomenaList({ phenomena, categories }: { phenomena: Phenomenon[]; categories: Category[] | undefined }) {
+  const categoryNames = new Map(categories?.map((category) => [category.id, category.name]));
   const api = useSessionApi();
   const router = useRouter();
   const [name, setName] = useState("");
@@ -70,6 +72,7 @@ export function PhenomenaList({ phenomena }: { phenomena: Phenomenon[] }) {
             <thead>
               <tr>
                 <th scope="col">Phenomenon</th>
+                <th scope="col">Category</th>
                 <th scope="col" className={styles.shrink}>Status</th>
                 <th scope="col" className={styles.numeric}>Characteristics</th>
                 <th scope="col" className={styles.numeric}>Updated</th>
@@ -78,13 +81,16 @@ export function PhenomenaList({ phenomena }: { phenomena: Phenomenon[] }) {
             <tbody>
               {phenomena.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className={styles.emptyState}>No phenomena yet. Create the first one above.</td>
+                  <td colSpan={5} className={styles.emptyState}>No phenomena yet. Create the first one above.</td>
                 </tr>
               ) : (
                 phenomena.map((phenomenon) => (
                   <tr key={phenomenon.id} data-testid="phenomenon-row">
                     <td>
                       <Link href={`/admin/phenomena/${phenomenon.id}`}>{phenomenon.name}</Link>
+                    </td>
+                    <td data-testid="phenomenon-category">
+                      <CategoryName id={phenomenon.categoryId} names={categories && categoryNames} />
                     </td>
                     <td className={styles.shrink}>
                       <StatusBadge status={phenomenon.status} />
@@ -102,6 +108,15 @@ export function PhenomenaList({ phenomena }: { phenomena: Phenomenon[] }) {
       </section>
     </div>
   );
+}
+
+/** A phenomenon's category by name, or why there is none to show. */
+function CategoryName({ id, names }: { id: number | undefined; names: Map<number, string> | undefined }) {
+  if (id === undefined) {
+    return <span className={styles.muted}>None</span>;
+  }
+  const name = names?.get(id);
+  return name === undefined ? <span className={styles.muted}>Unavailable</span> : <>{name}</>;
 }
 
 const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });

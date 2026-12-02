@@ -22,6 +22,9 @@ export function findIssues(definition: Definition, status: Status): Issue[] {
   if (definition.name.trim() === "") {
     issues.push({ path: "/name", message: "Give the phenomenon a name." });
   }
+  if (definition.categoryId == null && status !== "draft") {
+    issues.push({ path: "/categoryId", message: "Choose a category. A published or archived phenomenon needs one." });
+  }
   if (definition.refreshIntervalMinutes !== undefined) {
     const message = refreshIntervalIssue(definition.refreshIntervalMinutes);
     if (message) {

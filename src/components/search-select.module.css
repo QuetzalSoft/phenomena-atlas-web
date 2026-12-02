@@ -103,3 +103,8 @@
   font-size: 14px;
   font-weight: 400;
 }
+
+.option[data-create] {
+  color: var(--accent);
+  font-weight: 600;
+}

@@ -31,6 +31,8 @@ type WeightingExpression = components["schemas"]["WeightingExpression"];
 type IncidentReport = components["schemas"]["IncidentReport"];
 type IncidentReportDraft = components["schemas"]["IncidentReportDraft"];
 type IncidentReportPage = components["schemas"]["IncidentReportPage"];
+type Category = components["schemas"]["Category"];
+type CategoryDefinition = components["schemas"]["CategoryDefinition"];
 
 /** Makes the next role change fail with this answer, whatever it asks for. */
 export interface RoleChangeFailure {
@@ -165,6 +167,33 @@ function resetPhenomena() {
   phenomenonFailure = undefined;
 }
 resetPhenomena();
+
+// Categories, with the API's rules on names and on deleting one in use.
+
+let categories: Category[] = [];
+let nextCategoryId = 1;
+
+function resetCategories() {
+  categories = [];
+  nextCategoryId = 1;
+}
+resetCategories();
+
+const categoryNameKey = (name: string) =>
+  name.trim().replace(/\s+/gu, " ").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+function storeCategory({ name, description }: CategoryDefinition): Category | { taken: number } {
+  const taken = categories.find((category) => categoryNameKey(category.name) === categoryNameKey(name));
+  if (taken) {
+    return { taken: taken.id };
+  }
+  const now = new Date().toISOString();
+  const category: Category = { id: nextCategoryId++, name: name.trim().replace(/\s+/gu, " "), description, createdAt: now, updatedAt: now };
+  categories.push(category);
+  return category;
+}
+
+const categoriesByName = () => [...categories].sort((a, b) => a.name.localeCompare(b.name));
 
 /** A new phenomenon starts with a refresh interval of 60 minutes, as the API's do. */
 function storePhenomenon(definition: PhenomenonDefinition, status: Phenomenon["status"] = "draft", refreshIntervalMinutes = 60): Phenomenon {
@@ -326,6 +355,7 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
     edited = new Set();
     resetRegions();
     resetPhenomena();
+    resetCategories();
     resetReports();
     const createdAt = Date.parse("2026-01-01T00:00:00Z");
     accounts = seed.map(({ username, role, name, createdAt: at }, index) => ({
@@ -350,6 +380,11 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
     return send(response, 200, {});
   }
 
+  if (route === "POST /__mock/categories") {
+    // Stores categories as if an admin had created them before the test.
+    const { items } = await readJson<{ items: CategoryDefinition[] }>(request);
+    return send(response, 200, { items: items.map((item) => storeCategory(item)) });
+  }
   if (route === "POST /__mock/phenomena") {
     // Stores phenomena as if an admin had defined them before the test.
     const { items } = await readJson<{ items: (PhenomenonDefinition & Partial<Pick<Phenomenon, "status" | "refreshIntervalMinutes">>)[] }>(request);
@@ -417,9 +452,14 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
     return send(response, 200, partitionAt(versions.at(-1)!));
   }
 
+  if (route === "GET /categories") {
+    return send(response, 200, { items: categoriesByName() });
+  }
+
   const phenomenonRoute = url.pathname.match(/^\/phenomena(?:\/(\d+)(\/status)?)?$/);
   const reportRoute = url.pathname.match(/^\/phenomena\/(\d+)\/incident-reports$/);
-  if (!url.pathname.startsWith("/accounts") && !url.pathname.startsWith("/region-partition/") && !phenomenonRoute && !reportRoute) {
+  const categoryRoute = url.pathname.match(/^\/categories(?:\/(\d+))?$/);
+  if (!url.pathname.startsWith("/accounts") && !url.pathname.startsWith("/region-partition/") && !phenomenonRoute && !reportRoute && !categoryRoute) {
     return fail(response, 404, "not_found", "Not declared by the mock.");
   }
 
@@ -577,6 +617,35 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
     return send(response, 201, savePartition(change, me));
   }
 
+  if (route === "POST /categories") {
+    const stored = storeCategory(await readJson<CategoryDefinition>(request));
+    return "taken" in stored
+      ? send(response, 409, { code: "category_name_taken", message: "Taken.", details: { categoryId: stored.taken } } satisfies ErrorBody)
+      : send(response, 201, stored);
+  }
+  if (categoryRoute?.[1]) {
+    const category = categories.find((candidate) => candidate.id === Number(categoryRoute[1]));
+    if (!category) {
+      return fail(response, 404, "category_not_found", "No such category.");
+    }
+    if (request.method === "DELETE") {
+      if (phenomena.some((phenomenon) => phenomenon.categoryId === category.id)) {
+        return fail(response, 409, "category_in_use", "A phenomenon uses it.");
+      }
+      categories = categories.filter((candidate) => candidate !== category);
+      return send(response, 204);
+    }
+    if (request.method === "PUT") {
+      const { name, description } = await readJson<CategoryDefinition>(request);
+      const taken = categories.find((other) => other !== category && categoryNameKey(other.name) === categoryNameKey(name));
+      if (taken) {
+        return send(response, 409, { code: "category_name_taken", message: "Taken.", details: { categoryId: taken.id } } satisfies ErrorBody);
+      }
+      Object.assign(category, { name: name.trim().replace(/\s+/gu, " "), description, updatedAt: new Date().toISOString() });
+      return send(response, 200, category);
+    }
+  }
+
   if (route === "POST /phenomena") {
     return send(response, 201, storePhenomenon(await readJson<PhenomenonDefinition>(request)));
   }
@@ -610,11 +679,24 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
         if (body.status === "published" && hasBlank(phenomenon.weightingFunction)) {
           return fail(response, 400, "incomplete_weighting_function", "The function has a blank.");
         }
+        if (body.status === "published" && phenomenon.categoryId === undefined) {
+          return send(response, 400, { code: "phenomenon_without_category", message: "No category.", details: { path: "/categoryId" } } satisfies ErrorBody);
+        }
         Object.assign(phenomenon, { status: body.status });
       } else {
-        const { name, description, characteristics, weightingFunction, refreshIntervalMinutes } = body;
+        const { name, description, characteristics, weightingFunction, refreshIntervalMinutes, categoryId } = body;
+        // Omitted keeps the category, null clears it, as in the API.
+        const nextCategory = categoryId === undefined ? phenomenon.categoryId : (categoryId ?? undefined);
+        if (nextCategory === undefined && phenomenon.status !== "draft") {
+          return send(response, 400, { code: "phenomenon_without_category", message: "No category.", details: { path: "/categoryId" } } satisfies ErrorBody);
+        }
         // As the API does, a change without an interval keeps the current one.
         Object.assign(phenomenon, { name, description, characteristics, weightingFunction, refreshIntervalMinutes: refreshIntervalMinutes ?? phenomenon.refreshIntervalMinutes });
+        if (nextCategory === undefined) {
+          delete phenomenon.categoryId;
+        } else {
+          phenomenon.categoryId = nextCategory;
+        }
       }
       Object.assign(phenomenon, { revision: phenomenon.revision + 1, updatedAt: new Date().toISOString() });
       return send(response, 200, phenomenon);

@@ -23,10 +23,18 @@ interface SearchSelectProps<T extends string | number> {
   invalid?: boolean;
   "aria-describedby"?: string;
   testId?: string;
+  /**
+   * Offers to create what was typed when no option has exactly that label, ignoring case,
+   * accents and repeated spaces. Called with the text as typed, trimmed.
+   */
+  onCreate?: (text: string) => void;
 }
 
 /** Lower case, without accents, so "anahuac" finds "Anáhuac". */
 const normalize = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+
+/** Whether two labels are the same name, ignoring case, accents and repeated spaces. */
+export const sameLabel = (a: string, b: string) => normalize(a.trim().replace(/\s+/gu, " ")) === normalize(b.trim().replace(/\s+/gu, " "));
 
 /**
  * A dropdown with a search box on top that narrows its options as the person types. Built
@@ -43,6 +51,7 @@ export function SearchSelect<T extends string | number>({
   disabled,
   invalid,
   testId,
+  onCreate,
   ...aria
 }: SearchSelectProps<T>) {
   const ownId = useId();
@@ -62,6 +71,10 @@ export function SearchSelect<T extends string | number>({
       return words.every((word) => text.includes(word));
     });
   }, [options, query]);
+  const typed = query.trim();
+  const creatable = onCreate !== undefined && typed !== "" && !options.some((option) => sameLabel(option.label, typed));
+  // The entries the arrow keys move through: the matches, then the offer to create.
+  const count = matches.length + (creatable ? 1 : 0);
 
   // Closes when focus or a click goes anywhere else.
   useEffect(() => {
@@ -98,20 +111,28 @@ export function SearchSelect<T extends string | number>({
     triggerRef.current?.focus();
   };
 
+  const create = () => {
+    onCreate?.(typed);
+    setOpen(false);
+    triggerRef.current?.focus();
+  };
+
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
-      if (matches.length > 0) {
-        setActive((current) => (current + (event.key === "ArrowDown" ? 1 : -1) + matches.length) % matches.length);
+      if (count > 0) {
+        setActive((current) => (current + (event.key === "ArrowDown" ? 1 : -1) + count) % count);
       }
     } else if (event.key === "Home" || event.key === "End") {
       event.preventDefault();
-      setActive(event.key === "Home" ? 0 : Math.max(matches.length - 1, 0));
+      setActive(event.key === "Home" ? 0 : Math.max(count - 1, 0));
     } else if (event.key === "Enter") {
       event.preventDefault();
       const option = matches[active];
       if (option) {
         choose(option);
+      } else if (creatable && active === matches.length) {
+        create();
       }
     } else if (event.key === "Escape") {
       event.preventDefault();
@@ -158,7 +179,7 @@ export function SearchSelect<T extends string | number>({
               aria-expanded
               aria-controls={listId}
               aria-autocomplete="list"
-              aria-activedescendant={matches[active] ? `${ownId}-option-${active}` : undefined}
+              aria-activedescendant={active < count ? `${ownId}-option-${active}` : undefined}
               placeholder={searchLabel}
               value={query}
               autoFocus
@@ -170,7 +191,7 @@ export function SearchSelect<T extends string | number>({
               onKeyDown={onKeyDown}
             />
           </div>
-          {matches.length > 0 ? (
+          {count > 0 ? (
             <ul ref={listRef} id={listId} role="listbox" className={styles.list} aria-label={searchLabel}>
               {matches.map((option, index) => (
                 <li
@@ -190,6 +211,22 @@ export function SearchSelect<T extends string | number>({
                   {option.detail && <span className={styles.optionDetail}>{option.detail}</span>}
                 </li>
               ))}
+              {creatable && (
+                <li
+                  id={`${ownId}-option-${matches.length}`}
+                  role="option"
+                  aria-selected={false}
+                  data-active={active === matches.length}
+                  data-index={matches.length}
+                  data-create
+                  className={styles.option}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onMouseMove={() => setActive(matches.length)}
+                  onClick={create}
+                >
+                  <span>Create &quot;{typed}&quot;</span>
+                </li>
+              )}
             </ul>
           ) : (
             <p className={styles.empty} role="status">

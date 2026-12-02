@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState, type ReactNode } from "react";
 import ui from "@/components/ui.module.css";
 import { SignInLink } from "@/features/account/sign-in-link";
+import { CategoryPicker } from "@/features/category/category-picker";
 import { call, RequestFailed } from "@/lib/api/request";
 import { useSessionApi } from "@/lib/api/use-session-api";
 import { newCharacteristic } from "./characteristic-draft";
@@ -24,11 +25,13 @@ type Phenomenon = components["schemas"]["Phenomenon"];
 type Status = components["schemas"]["PhenomenonStatus"];
 type PhenomenonChange = components["schemas"]["PhenomenonChange"];
 /** What a save sends, but the revision it is based on. */
-type Change = Omit<PhenomenonChange, "baseRevision"> & { refreshIntervalMinutes: number };
+type Change = Omit<PhenomenonChange, "baseRevision"> & { refreshIntervalMinutes: number; categoryId: number | null };
+type Category = components["schemas"]["Category"];
 
 interface Draft {
   name: string;
   description: string;
+  categoryId: number | undefined;
   items: CharacteristicItem[];
   weightingFunction: WeightingExpression;
   refreshInterval: IntervalAmount;
@@ -47,6 +50,7 @@ function draftOf(phenomenon: Phenomenon): Draft {
   return {
     name: phenomenon.name,
     description: phenomenon.description,
+    categoryId: phenomenon.categoryId,
     items: phenomenon.characteristics.map((characteristic) => ({ uid: nextUid(), value: characteristic, saved: characteristic, keyEdited: false })),
     weightingFunction: phenomenon.weightingFunction,
     refreshInterval: amountOf(phenomenon.refreshIntervalMinutes),
@@ -54,13 +58,15 @@ function draftOf(phenomenon: Phenomenon): Draft {
 }
 
 /**
- * The change a save sends. It always carries the refresh interval, so the API never falls
- * back to keeping the current one. NaN while the interval field holds no number.
+ * The change a save sends. It always carries the refresh interval and the category, so the
+ * API never falls back to keeping the current ones. NaN while the interval field holds no
+ * number; null for no category.
  */
 function changeOf(draft: Draft): Change {
   return {
     name: draft.name.trim(),
     description: draft.description.trim(),
+    categoryId: draft.categoryId ?? null,
     characteristics: draft.items.map((item) => item.value),
     weightingFunction: draft.weightingFunction,
     refreshIntervalMinutes: minutesOf(draft.refreshInterval),
@@ -71,6 +77,7 @@ function changeOfSaved(phenomenon: Phenomenon): Change {
   return {
     name: phenomenon.name,
     description: phenomenon.description,
+    categoryId: phenomenon.categoryId ?? null,
     characteristics: phenomenon.characteristics,
     weightingFunction: phenomenon.weightingFunction,
     refreshIntervalMinutes: phenomenon.refreshIntervalMinutes,
@@ -78,10 +85,11 @@ function changeOfSaved(phenomenon: Phenomenon): Change {
 }
 
 /** An admin defines one phenomenon: its details, its characteristics and its weighting function. */
-export function PhenomenonEditor({ initial }: { initial: Phenomenon }) {
+export function PhenomenonEditor({ initial, categories: initialCategories }: { initial: Phenomenon; categories: Category[] }) {
   const api = useSessionApi();
   const router = useRouter();
   const [saved, setSaved] = useState(initial);
+  const [categories, setCategories] = useState(initialCategories);
   const [draft, setDraft] = useState(() => draftOf(initial));
   const [message, setMessage] = useState<Message>();
   const [problemPath, setProblemPath] = useState<string>();
@@ -101,6 +109,7 @@ export function PhenomenonEditor({ initial }: { initial: Phenomenon }) {
   );
   const nameIssue = issues.get("/name");
   const intervalIssue = issues.get("/refreshIntervalMinutes");
+  const categoryIssue = issues.get("/categoryId") ?? (problemPath === "/categoryId" ? message?.text : undefined);
 
   const change = (patch: Partial<Draft>) => {
     setDraft((current) => ({ ...current, ...patch }));
@@ -215,6 +224,8 @@ export function PhenomenonEditor({ initial }: { initial: Phenomenon }) {
     statusHint = "Save or discard your changes first.";
   } else if (saved.status !== "published" && savedBlanks.length > 0) {
     statusHint = "Fill in every part of the weighting function to publish.";
+  } else if (saved.status !== "published" && saved.categoryId === undefined) {
+    statusHint = "Choose a category to publish.";
   }
 
   return (
@@ -232,7 +243,7 @@ export function PhenomenonEditor({ initial }: { initial: Phenomenon }) {
         <StatusActions
           status={saved.status}
           disabled={busy || dirty}
-          canPublish={savedBlanks.length === 0}
+          canPublish={savedBlanks.length === 0 && saved.categoryId !== undefined}
           confirmingDelete={confirmingDelete}
           onConfirmDelete={setConfirmingDelete}
           onStatus={(status) => changeStatus.mutate(status)}
@@ -271,6 +282,27 @@ export function PhenomenonEditor({ initial }: { initial: Phenomenon }) {
               onChange={(event) => change({ description: event.target.value })}
             />
             <span id="description-hint" className={styles.hint}>What the phenomenon is and what its map shows. Public once published.</span>
+          </div>
+          <div className={styles.field}>
+            <label htmlFor="phenomenon-category">Category</label>
+            <CategoryPicker
+              id="phenomenon-category"
+              categories={categories}
+              value={draft.categoryId}
+              onChange={(categoryId) => change({ categoryId })}
+              onCategories={setCategories}
+              disabled={busy}
+              invalid={!!categoryIssue}
+              aria-describedby={categoryIssue ? "category-issue" : "category-hint"}
+              errorId="category-create-error"
+            />
+            {categoryIssue ? (
+              <span id="category-issue" className={styles.errorText}>{categoryIssue}</span>
+            ) : (
+              <span id="category-hint" className={styles.hint}>
+                The group a map shows it in, as one layer among the phenomena of the same category. Needed to publish.
+              </span>
+            )}
           </div>
         </section>
 
