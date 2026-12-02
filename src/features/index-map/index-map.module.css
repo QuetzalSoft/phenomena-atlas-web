@@ -278,3 +278,153 @@
     max-width: none;
   }
 }
+
+/* History slider, under the map */
+
+/* Room for the slider, so the page still fits the screen. */
+.mapFrame:has(+ .history) {
+  height: calc(100vh - 340px);
+}
+
+.history {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.playButton {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-text);
+  cursor: pointer;
+}
+
+/* The play triangle looks centred a pixel to the right. */
+.playButton:not([data-playing]) svg {
+  margin-left: 2px;
+}
+
+.playButton:hover {
+  filter: brightness(1.08);
+}
+
+.playButton:focus-visible,
+.nowButton:focus-visible,
+.historyRange:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.historyTrack {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.historyMoment {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.historyNowBadge,
+.historyPastBadge {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.historyNowBadge {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+
+.historyPastBadge {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+
+.historyRange {
+  width: 100%;
+  margin: 4px 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.historyEnds {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.nowButton {
+  flex: none;
+  padding: 7px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.nowButton:hover:not(:disabled) {
+  background: var(--neutral-bg);
+}
+
+.nowButton:disabled {
+  color: var(--text-muted);
+  cursor: default;
+  opacity: 0.6;
+}
+
+@media (max-width: 560px) {
+  .mapFrame:has(+ .history) {
+    height: 62vh;
+  }
+
+  .history {
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 12px;
+  }
+
+  .historyTrack {
+    flex-basis: calc(100% - 56px);
+  }
+
+  .nowButton {
+    width: 100%;
+  }
+
+  /* A whole row is too much for a button that does nothing yet. */
+  .nowButton:disabled {
+    display: none;
+  }
+}

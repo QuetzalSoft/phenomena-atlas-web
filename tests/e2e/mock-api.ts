@@ -163,12 +163,19 @@ let nextPhenomenonId = 1;
 let phenomenonFailure: PhenomenonFailure | undefined;
 /** The last computation of each phenomenon's index, by phenomenon id, as a test sets it. */
 let indexes = new Map<number, PhenomenonIndex>();
+/** Each phenomenon's index history, oldest first, as a test seeds it. */
+let indexHistories = new Map<number, { snapshotId: number; index: PhenomenonIndex }[]>();
+let nextSnapshotId = 1;
+/** Where every seeded history starts. */
+const indexHistorySince = "2026-11-28T06:00:00Z";
 
 function resetPhenomena() {
   phenomena = [];
   nextPhenomenonId = 1;
   phenomenonFailure = undefined;
   indexes = new Map();
+  indexHistories = new Map();
+  nextSnapshotId = 1;
 }
 resetPhenomena();
 
@@ -436,6 +443,20 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
     indexes.set(index.phenomenonId, stored);
     return send(response, 200, stored);
   }
+  if (route === "POST /__mock/index-history") {
+    // Saves past computations of a phenomenon's index, as if the API had run them.
+    const { phenomenonId, snapshots } = await readJson<{ phenomenonId: number; snapshots: Pick<PhenomenonIndex, "computedAt" | "regions">[] }>(request);
+    const phenomenon = phenomena.find((candidate) => candidate.id === phenomenonId)!;
+    const history = [
+      ...(indexHistories.get(phenomenonId) ?? []),
+      ...snapshots.map((snapshot) => ({
+        snapshotId: nextSnapshotId++,
+        index: { phenomenonId, phenomenonRevision: phenomenon.revision, partitionVersion: versions.at(-1)!.summary.number, ...snapshot },
+      })),
+    ].sort((a, b) => a.index.computedAt.localeCompare(b.index.computedAt));
+    indexHistories.set(phenomenonId, history);
+    return send(response, 200, { items: history.map(({ snapshotId, index }) => ({ snapshotId, computedAt: index.computedAt })) });
+  }
   if (route === "POST /__mock/report-failure") {
     reportFailure = await readJson<ReportFailure>(request);
     return send(response, 200, {});
@@ -500,7 +521,7 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
     return send(response, 200, { items: categoriesByName() });
   }
 
-  const phenomenonRoute = url.pathname.match(/^\/phenomena(?:\/(\d+)(\/status|\/index)?)?$/);
+  const phenomenonRoute = url.pathname.match(/^\/phenomena(?:\/(\d+)(\/status|\/index|\/index\/history|\/index\/history\/\d+)?)?$/);
   const reportRoute = url.pathname.match(/^\/phenomena\/(\d+)\/incident-reports$/);
   const categoryRoute = url.pathname.match(/^\/categories(?:\/(\d+))?$/);
   if (!url.pathname.startsWith("/accounts") && !url.pathname.startsWith("/region-partition/") && !phenomenonRoute && !reportRoute && !categoryRoute) {
@@ -529,6 +550,15 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
     if (phenomenonRoute[2] === "/index") {
       const index = indexes.get(found.id);
       return index ? send(response, 200, index) : fail(response, 404, "index_not_computed", "Not computed yet.");
+    }
+    if (phenomenonRoute[2] === "/index/history") {
+      const history = indexHistories.get(found.id) ?? [];
+      return send(response, 200, { since: indexHistorySince, items: history.map(({ snapshotId, index }) => ({ snapshotId, computedAt: index.computedAt })) });
+    }
+    if (phenomenonRoute[2]?.startsWith("/index/history/")) {
+      const snapshotId = Number(phenomenonRoute[2].split("/").at(-1));
+      const snapshot = indexHistories.get(found.id)?.find((candidate) => candidate.snapshotId === snapshotId);
+      return snapshot ? send(response, 200, snapshot.index) : fail(response, 404, "index_snapshot_not_found", "No such snapshot.");
     }
     return send(response, 200, found);
   }

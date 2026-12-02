@@ -9,6 +9,8 @@ interface IndexLegendProps {
   /** Null when the phenomenon has no stops yet. */
   stops: readonly number[] | null;
   computedAt: string | undefined;
+  /** Whether the map shows a past computation rather than the current one. */
+  past?: boolean;
   /** Why the map shows no index at all, when it does not. */
   note: string | undefined;
 }
@@ -17,7 +19,7 @@ interface IndexLegendProps {
  * The ramp with the admin's stops under it, evenly spaced as the colours are, so a stop sits
  * under its own colour whatever its value. Beyond the ends, a value takes the end colour.
  */
-export function IndexLegend({ name, stops, computedAt, note }: IndexLegendProps) {
+export function IndexLegend({ name, stops, computedAt, past = false, note }: IndexLegendProps) {
   return (
     <section className={styles.legend} aria-label={`Legend: ${name}`} data-testid="index-legend">
       <h2 className={styles.legendTitle}>{name}</h2>
@@ -40,7 +42,11 @@ export function IndexLegend({ name, stops, computedAt, note }: IndexLegendProps)
       {note ? (
         <p className={styles.legendNote} role="status">{note}</p>
       ) : (
-        computedAt && <p className={styles.legendMeta}>Updated {computedAtFormat.format(new Date(computedAt))}</p>
+        computedAt && (
+          <p className={styles.legendMeta}>
+            {past ? "As computed on" : "Updated"} {computedAtFormat.format(new Date(computedAt))}
+          </p>
+        )
       )}
     </section>
   );

@@ -1,11 +1,11 @@
 "use client";
 
 import type { components } from "@quetzalsoft/phenomena-atlas-contract";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { FeatureCollection, MultiPolygon } from "geojson";
 import type { FilterSpecification } from "maplibre-gl";
 import { parseAsInteger, useQueryStates } from "nuqs";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Layer, type MapLayerMouseEvent, NavigationControl, Popup, Source } from "react-map-gl/maplibre";
 import { AtlasMapLazy } from "@/features/map/atlas-map-lazy";
 import { boundsOf } from "@/features/region/region-layers";
@@ -13,6 +13,7 @@ import { useRegions } from "@/features/region/region-picker";
 import { api } from "@/lib/api";
 import { call, RequestFailed } from "@/lib/api/request";
 import { fillColorExpression, formatIndex, indexColor, noIndexColor } from "./color-scale";
+import { IndexHistory } from "./index-history";
 import { IndexLegend } from "./index-legend";
 import { addNoIndexHatch, noIndexHatch } from "./no-index-hatch";
 import styles from "./index-map.module.css";
@@ -23,6 +24,14 @@ type PhenomenonIndex = components["schemas"]["PhenomenonIndex"];
 
 /** How often an open map asks for a newer computation. The shortest refresh interval is 5 minutes. */
 const indexRefetchMs = 60_000;
+
+/** A saved computation, which never changes once made. */
+const snapshotQuery = (phenomenonId: number, snapshotId: number) => ({
+  queryKey: ["phenomena", phenomenonId, "index", "history", snapshotId],
+  queryFn: () =>
+    call(() => api.GET("/phenomena/{phenomenonId}/index/history/{snapshotId}", { params: { path: { phenomenonId, snapshotId } } })),
+  staleTime: Number.POSITIVE_INFINITY,
+});
 
 export const indexFillLayer = "index-fill";
 const hasNoIndex: FilterSpecification = ["!=", ["typeof", ["get", "value"]], "number"];
@@ -35,13 +44,15 @@ interface Hover {
 
 /**
  * The home page: the current partition painted by one published phenomenon's last index. A
- * category is chosen first, then one of its phenomena, which is the one layer shown.
+ * category is chosen first, then one of its phenomena, which is the one layer shown. A slider
+ * under the map goes back through the index's past computations (ADR 0023).
  */
 export function IndexMap() {
   const [selection, setSelection] = useQueryStates(
-    { category: parseAsInteger, phenomenon: parseAsInteger },
+    { category: parseAsInteger, phenomenon: parseAsInteger, at: parseAsInteger },
     { history: "replace" },
   );
+  const queryClient = useQueryClient();
   const { municipalities, partition } = useRegions();
   const categories = useQuery({
     queryKey: ["categories"],
@@ -86,6 +97,52 @@ export function IndexMap() {
     enabled: phenomenon !== undefined,
     refetchInterval: indexRefetchMs,
   });
+  const history = useQuery({
+    queryKey: ["phenomena", phenomenon?.id, "index", "history"],
+    queryFn: () => call(() => api.GET("/phenomena/{phenomenonId}/index/history", { params: { path: { phenomenonId: phenomenon!.id } } })),
+    enabled: phenomenon !== undefined,
+    refetchInterval: indexRefetchMs,
+  });
+
+  // The computations before the current one: the slider's last step is the index itself.
+  const past = useMemo(() => {
+    const now = index.data?.computedAt;
+    return (history.data?.items ?? []).filter((item) => now === undefined || item.computedAt < now);
+  }, [history.data, index.data]);
+  const pastShown = selection.at === null ? undefined : past.find((item) => item.snapshotId === selection.at);
+  const snapshot = useQuery({
+    ...snapshotQuery(phenomenon?.id ?? 0, pastShown?.snapshotId ?? 0),
+    enabled: phenomenon !== undefined && pastShown !== undefined,
+    // While the next one loads, the map keeps the one before rather than flashing.
+    placeholderData: keepPreviousData,
+  });
+  const position = pastShown ? past.indexOf(pastShown) : past.length;
+
+  // A moment that is gone, thinned or from before the phenomenon's last change, is now.
+  const gone = selection.at !== null && ((history.isSuccess && !pastShown) || snapshot.isError);
+  useEffect(() => {
+    if (gone) {
+      void setSelection({ at: null });
+    }
+  }, [gone, setSelection]);
+
+  // The neighbours, so that stepping or playing never waits.
+  useEffect(() => {
+    if (!phenomenon) {
+      return;
+    }
+    for (const neighbour of [past[position - 1], past[position + 1]]) {
+      if (neighbour) {
+        void queryClient.prefetchQuery(snapshotQuery(phenomenon.id, neighbour.snapshotId));
+      }
+    }
+  }, [queryClient, phenomenon, past, position]);
+
+  // A moment is kept with its phenomenon, so that a link to it says what it shows.
+  const showPosition = useCallback(
+    (next: number) => void setSelection({ category: phenomenon?.categoryId ?? null, phenomenon: phenomenon?.id ?? null, at: past[next]?.snapshotId ?? null }),
+    [past, phenomenon, setSelection],
+  );
 
   if (partition.isError) {
     const notLoaded = partition.error instanceof RequestFailed && partition.error.code === "partition_not_loaded";
@@ -113,8 +170,8 @@ export function IndexMap() {
           layers={layers}
           category={group.category}
           phenomenon={phenomenon}
-          onCategory={(category) => void setSelection({ category, phenomenon: null })}
-          onPhenomenon={(id) => void setSelection({ category: group.category.id, phenomenon: id })}
+          onCategory={(category) => void setSelection({ category, phenomenon: null, at: null })}
+          onPhenomenon={(id) => void setSelection({ category: group.category.id, phenomenon: id, at: null })}
         />
       ) : (
         <p className={styles.lead}>No phenomenon is published yet. Once an admin publishes one, its map appears here.</p>
@@ -123,9 +180,13 @@ export function IndexMap() {
         partition={partition.data}
         municipalities={municipalities.data}
         phenomenon={phenomenon}
-        index={index.data}
+        index={pastShown ? (snapshot.data ?? index.data) : index.data}
         indexState={index.isError ? "failed" : index.isPending ? "loading" : "ready"}
+        past={pastShown !== undefined}
       />
+      {phenomenon && history.data && past.length > 0 && (
+        <IndexHistory past={past} nowComputedAt={index.data?.computedAt} since={history.data.since} position={position} onPosition={showPosition} />
+      )}
     </>
   );
 }
@@ -178,9 +239,11 @@ interface IndexMapViewProps {
   /** Null before the first computation, undefined while loading. */
   index: PhenomenonIndex | null | undefined;
   indexState: "loading" | "failed" | "ready";
+  /** Whether `index` is a past computation rather than the current one. */
+  past: boolean;
 }
 
-function IndexMapView({ partition, municipalities, phenomenon, index, indexState }: IndexMapViewProps) {
+function IndexMapView({ partition, municipalities, phenomenon, index, indexState, past }: IndexMapViewProps) {
   const [hover, setHover] = useState<Hover>();
   const stops = phenomenon?.indexColorStops ?? null;
 
@@ -280,7 +343,7 @@ function IndexMapView({ partition, municipalities, phenomenon, index, indexState
           </Popup>
         )}
       </AtlasMapLazy>
-      {phenomenon && <IndexLegend name={phenomenon.name} stops={stops} computedAt={index?.computedAt} note={note} />}
+      {phenomenon && <IndexLegend name={phenomenon.name} stops={stops} computedAt={index?.computedAt} past={past} note={note} />}
     </div>
   );
 }
