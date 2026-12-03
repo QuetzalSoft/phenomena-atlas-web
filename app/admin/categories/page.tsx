@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import ui from "@/components/ui.module.css";
 import { AdminGate } from "@/features/account/admin-gate";
 import { Notice } from "@/features/account/notice";
@@ -6,17 +7,21 @@ import { CategoriesAdmin } from "@/features/category/categories-admin";
 import { getViewer } from "@/lib/api/server";
 import styles from "@/features/phenomenon/phenomenon.module.css";
 
-export const metadata: Metadata = { title: "Categories" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("Categories");
+  return { title: t("metaTitle") };
+}
 
 // Categories change at any time, and the page depends on who is asking.
 export const dynamic = "force-dynamic";
 
-export default function CategoriesPage() {
+export default async function CategoriesPage() {
+  const t = await getTranslations("Categories");
   return (
     <main className={ui.page}>
-      <p className={ui.eyebrow}>Administration</p>
-      <h1 className={ui.title}>Categories</h1>
-      <p className={ui.lead}>The groups phenomena belong to. A map will show the phenomena of one category as layers of the same view.</p>
+      <p className={ui.eyebrow}>{t("eyebrow")}</p>
+      <h1 className={ui.title}>{t("title")}</h1>
+      <p className={ui.lead}>{t("lead")}</p>
       <AdminGate path="/admin/categories" what="manageCategories">
         <Categories />
       </AdminGate>
@@ -25,6 +30,7 @@ export default function CategoriesPage() {
 }
 
 async function Categories() {
+  const t = await getTranslations("Categories");
   const viewer = await getViewer();
   if (viewer.state !== "signed-in") {
     return null;
@@ -33,7 +39,7 @@ async function Categories() {
   if (!result?.data) {
     return (
       <div className={styles.sections}>
-        <Notice title="Categories could not be loaded">The API did not return the list of categories. Reload the page to try again.</Notice>
+        <Notice title={t("loadFailedTitle")}>{t("loadFailedBody")}</Notice>
       </div>
     );
   }

@@ -139,5 +139,56 @@
       "purpose": "Operates and governs the system: phenomena, regions, accounts and their roles.",
       "includes": "Includes everything an analyst can do."
     }
+  },
+  "Categories": {
+    "metaTitle": "Categories",
+    "eyebrow": "Administration",
+    "title": "Categories",
+    "lead": "The groups phenomena belong to. A map will show the phenomena of one category as layers of the same view.",
+    "loadFailedTitle": "Categories could not be loaded",
+    "loadFailedBody": "The API did not return the list of categories. Reload the page to try again.",
+    "newTitle": "New category",
+    "name": "Name",
+    "description": "Description",
+    "namePlaceholder": "Such as Violence",
+    "descriptionPlaceholder": "Optional",
+    "creating": "Creating...",
+    "create": "Create category",
+    "hint": "A map can show the phenomena of one category together, one layer each. Every published phenomenon belongs to one category. Anyone can see the names.",
+    "tableLabel": "Categories",
+    "colCategory": "Category",
+    "colDescription": "Description",
+    "colActions": "Actions",
+    "empty": "No categories yet. Create the first one above.",
+    "noDescription": "No description",
+    "cancel": "Cancel",
+    "saving": "Saving...",
+    "save": "Save",
+    "edit": "Edit",
+    "delete": "Delete",
+    "deleting": "Deleting...",
+    "deleteGroup": "Delete {name}",
+    "confirmDelete": "Delete it?"
+  },
+  "CategoryFailure": {
+    "unreachable": "The API did not answer. Check your connection and try again.",
+    "nameTaken": "Another category already has that name. Names are compared ignoring case, accents and extra spaces.",
+    "notFound": "This category no longer exists. Reload the page.",
+    "inUse": "A phenomenon belongs to this category. Move every phenomenon to another category before deleting it.",
+    "invalidRequest": "Give the category a name of at most 100 characters, and a description of at most 500.",
+    "sessionExpired": "Your session has expired.",
+    "adminRoleLost": "You no longer have the admin role. Reload the page.",
+    "createFailed": "The category could not be created. Try again.",
+    "saveFailed": "The category could not be saved. Try again.",
+    "deleteFailed": "The category could not be deleted. Try again."
+  },
+  "CategoryPicker": {
+    "creating": "Creating...",
+    "placeholder": "Choose a category",
+    "searchLabel": "Search or create a category"
+  },
+  "SearchSelect": {
+    "createOption": "Create \"{name}\"",
+    "nothingMatches": "Nothing matches \"{query}\"."
   }
 }

@@ -2,12 +2,13 @@
 
 import type { components } from "@quetzalsoft/phenomena-atlas-contract";
 import { useMutation } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import ui from "@/components/ui.module.css";
 import styles from "@/features/phenomenon/phenomenon.module.css";
 import { call } from "@/lib/api/request";
 import { useSessionApi } from "@/lib/api/use-session-api";
-import { categoryFailureCopy } from "./category-copy";
+import { categoryFailureKey } from "./category-copy";
 
 type Category = components["schemas"]["Category"];
 
@@ -15,6 +16,8 @@ const byName = (a: Category, b: Category) => a.name.localeCompare(b.name);
 
 /** Every category, by name: create, rename, describe and delete them. */
 export function CategoriesAdmin({ initial }: { initial: Category[] }) {
+  const t = useTranslations("Categories");
+  const failures = useTranslations("CategoryFailure");
   const api = useSessionApi();
   const [categories, setCategories] = useState(initial);
   const [name, setName] = useState("");
@@ -35,7 +38,7 @@ export function CategoriesAdmin({ initial }: { initial: Category[] }) {
   return (
     <div className={styles.sections}>
       <section className={styles.card} aria-labelledby="new-category-title">
-        <h2 id="new-category-title" className={styles.cardTitle}>New category</h2>
+        <h2 id="new-category-title" className={styles.cardTitle}>{t("newTitle")}</h2>
         <form
           className={styles.createForm}
           onSubmit={(event) => {
@@ -44,57 +47,57 @@ export function CategoriesAdmin({ initial }: { initial: Category[] }) {
           }}
         >
           <label className={styles.field}>
-            Name
+            {t("name")}
             <input
               className={styles.input}
               value={name}
               maxLength={100}
-              placeholder="Such as Violence"
+              placeholder={t("namePlaceholder")}
               disabled={create.isPending}
               onChange={(event) => setName(event.target.value)}
             />
           </label>
           <label className={styles.field}>
-            Description
+            {t("description")}
             <input
               className={styles.input}
               value={description}
               maxLength={500}
-              placeholder="Optional"
+              placeholder={t("descriptionPlaceholder")}
               disabled={create.isPending}
               onChange={(event) => setDescription(event.target.value)}
             />
           </label>
           <button type="submit" className={`${ui.button} ${styles.primary}`} disabled={create.isPending || name.trim() === ""}>
-            {create.isPending ? "Creating..." : "Create category"}
+            {create.isPending ? t("creating") : t("create")}
           </button>
         </form>
         <p className={styles.hint}>
-          A map can show the phenomena of one category together, one layer each. Every published phenomenon belongs to one category. Anyone can see the names.
+          {t("hint")}
         </p>
         {create.isError && (
           <p className={styles.errorText} role="alert">
-            {categoryFailureCopy(create.error, "The category could not be created. Try again.")}
+            {failures(categoryFailureKey(create.error, "createFailed"))}
           </p>
         )}
       </section>
 
-      <section aria-label="Categories" className={styles.tableCard}>
+      <section aria-label={t("tableLabel")} className={styles.tableCard}>
         <div className={styles.tableScroll}>
           <table className={styles.table} data-testid="categories-table">
             <thead>
               <tr>
-                <th scope="col">Category</th>
-                <th scope="col">Description</th>
+                <th scope="col">{t("colCategory")}</th>
+                <th scope="col">{t("colDescription")}</th>
                 <th scope="col" className={styles.shrink}>
-                  <span className={styles.visuallyHidden}>Actions</span>
+                  <span className={styles.visuallyHidden}>{t("colActions")}</span>
                 </th>
               </tr>
             </thead>
             <tbody>
               {categories.length === 0 ? (
                 <tr>
-                  <td colSpan={3} className={styles.emptyState}>No categories yet. Create the first one above.</td>
+                  <td colSpan={3} className={styles.emptyState}>{t("empty")}</td>
                 </tr>
               ) : (
                 categories.map((category) => <CategoryRow key={category.id} category={category} onSaved={replace} onDeleted={remove} />)
@@ -108,6 +111,8 @@ export function CategoriesAdmin({ initial }: { initial: Category[] }) {
 }
 
 function CategoryRow({ category, onSaved, onDeleted }: { category: Category; onSaved: (category: Category) => void; onDeleted: (id: number) => void }) {
+  const t = useTranslations("Categories");
+  const failures = useTranslations("CategoryFailure");
   const api = useSessionApi();
   const [editing, setEditing] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -135,9 +140,9 @@ function CategoryRow({ category, onSaved, onDeleted }: { category: Category; onS
   });
 
   const failure = save.isError
-    ? categoryFailureCopy(save.error, "The category could not be saved. Try again.")
+    ? failures(categoryFailureKey(save.error, "saveFailed"))
     : remove.isError
-      ? categoryFailureCopy(remove.error, "The category could not be deleted. Try again.")
+      ? failures(categoryFailureKey(remove.error, "deleteFailed"))
       : undefined;
 
   if (editing) {
@@ -146,7 +151,7 @@ function CategoryRow({ category, onSaved, onDeleted }: { category: Category; onS
         <td>
           <input
             className={styles.input}
-            aria-label="Name"
+            aria-label={t("name")}
             value={name}
             maxLength={100}
             disabled={save.isPending}
@@ -156,7 +161,7 @@ function CategoryRow({ category, onSaved, onDeleted }: { category: Category; onS
         <td>
           <input
             className={styles.input}
-            aria-label="Description"
+            aria-label={t("description")}
             value={description}
             maxLength={500}
             disabled={save.isPending}
@@ -181,10 +186,10 @@ function CategoryRow({ category, onSaved, onDeleted }: { category: Category; onS
                 setEditing(false);
               }}
             >
-              Cancel
+              {t("cancel")}
             </button>
             <button type="button" className={`${ui.button} ${styles.primary}`} disabled={save.isPending || name.trim() === ""} onClick={() => save.mutate()}>
-              {save.isPending ? "Saving..." : "Save"}
+              {save.isPending ? t("saving") : t("save")}
             </button>
           </div>
         </td>
@@ -196,7 +201,7 @@ function CategoryRow({ category, onSaved, onDeleted }: { category: Category; onS
     <tr data-testid="category-row">
       <td>{category.name}</td>
       <td>
-        {category.description || <span className={styles.muted}>No description</span>}
+        {category.description || <span className={styles.muted}>{t("noDescription")}</span>}
         {failure && (
           <p className={styles.errorText} role="alert">
             {failure}
@@ -205,13 +210,13 @@ function CategoryRow({ category, onSaved, onDeleted }: { category: Category; onS
       </td>
       <td className={styles.shrink}>
         {confirmingDelete ? (
-          <div className={styles.confirm} role="group" aria-label={`Delete ${category.name}`}>
-            <span>Delete it?</span>
+          <div className={styles.confirm} role="group" aria-label={t("deleteGroup", { name: category.name })}>
+            <span>{t("confirmDelete")}</span>
             <button type="button" className={`${ui.button} ${styles.danger}`} onClick={() => remove.mutate()} disabled={remove.isPending}>
-              {remove.isPending ? "Deleting..." : "Delete"}
+              {remove.isPending ? t("deleting") : t("delete")}
             </button>
             <button type="button" className={ui.button} onClick={() => setConfirmingDelete(false)} disabled={remove.isPending}>
-              Cancel
+              {t("cancel")}
             </button>
           </div>
         ) : (
@@ -224,7 +229,7 @@ function CategoryRow({ category, onSaved, onDeleted }: { category: Category; onS
                 setEditing(true);
               }}
             >
-              Edit
+              {t("edit")}
             </button>
             <button
               type="button"
@@ -235,7 +240,7 @@ function CategoryRow({ category, onSaved, onDeleted }: { category: Category; onS
                 setConfirmingDelete(true);
               }}
             >
-              Delete
+              {t("delete")}
             </button>
           </div>
         )}

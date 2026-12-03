@@ -139,5 +139,56 @@
       "purpose": "Opera y gobierna el sistema: fenómenos, regiones, cuentas y sus roles.",
       "includes": "Incluye todo lo que puede hacer un analista."
     }
+  },
+  "Categories": {
+    "metaTitle": "Categorías",
+    "eyebrow": "Administración",
+    "title": "Categorías",
+    "lead": "Los grupos a los que pertenecen los fenómenos. Un mapa mostrará los fenómenos de una categoría como capas de la misma vista.",
+    "loadFailedTitle": "No se pudieron cargar las categorías",
+    "loadFailedBody": "La API no devolvió la lista de categorías. Recarga la página para intentarlo de nuevo.",
+    "newTitle": "Nueva categoría",
+    "name": "Nombre",
+    "description": "Descripción",
+    "namePlaceholder": "Por ejemplo, Violencia",
+    "descriptionPlaceholder": "Opcional",
+    "creating": "Creando...",
+    "create": "Crear categoría",
+    "hint": "Un mapa puede mostrar juntos los fenómenos de una categoría, una capa para cada uno. Todo fenómeno publicado pertenece a una categoría. Cualquiera puede ver los nombres.",
+    "tableLabel": "Categorías",
+    "colCategory": "Categoría",
+    "colDescription": "Descripción",
+    "colActions": "Acciones",
+    "empty": "Aún no hay categorías. Crea la primera arriba.",
+    "noDescription": "Sin descripción",
+    "cancel": "Cancelar",
+    "saving": "Guardando...",
+    "save": "Guardar",
+    "edit": "Editar",
+    "delete": "Eliminar",
+    "deleting": "Eliminando...",
+    "deleteGroup": "Eliminar {name}",
+    "confirmDelete": "¿Eliminarla?"
+  },
+  "CategoryFailure": {
+    "unreachable": "La API no respondió. Revisa tu conexión e inténtalo de nuevo.",
+    "nameTaken": "Otra categoría ya tiene ese nombre. Los nombres se comparan sin distinguir mayúsculas, acentos ni espacios de más.",
+    "notFound": "Esta categoría ya no existe. Recarga la página.",
+    "inUse": "Un fenómeno pertenece a esta categoría. Pasa todos los fenómenos a otra categoría antes de eliminarla.",
+    "invalidRequest": "Da a la categoría un nombre de máximo 100 caracteres y una descripción de máximo 500.",
+    "sessionExpired": "Tu sesión ha expirado.",
+    "adminRoleLost": "Ya no tienes el rol de administrador. Recarga la página.",
+    "createFailed": "No se pudo crear la categoría. Inténtalo de nuevo.",
+    "saveFailed": "No se pudo guardar la categoría. Inténtalo de nuevo.",
+    "deleteFailed": "No se pudo eliminar la categoría. Inténtalo de nuevo."
+  },
+  "CategoryPicker": {
+    "creating": "Creando...",
+    "placeholder": "Elige una categoría",
+    "searchLabel": "Buscar o crear una categoría"
+  },
+  "SearchSelect": {
+    "createOption": "Crear \"{name}\"",
+    "nothingMatches": "Nada coincide con \"{query}\"."
   }
 }
