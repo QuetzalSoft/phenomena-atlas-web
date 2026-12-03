@@ -18,7 +18,7 @@ export default function RegionsPage() {
           <h1 className={ui.title}>Regions</h1>
         </div>
       </div>
-      <AdminGate path="/admin/regions" what="change the regions">
+      <AdminGate path="/admin/regions" what="changeRegions">
         <RegionEditor />
       </AdminGate>
     </main>

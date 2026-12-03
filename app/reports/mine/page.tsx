@@ -15,7 +15,7 @@ export default function MyReportsPage() {
       <p className={ui.eyebrow}>Incident reports</p>
       <h1 className={ui.title}>My reports</h1>
       <p className={ui.lead}>The reports you filed. Only you can see this list; analysts read reports without the name of who filed them.</p>
-      <SignedInGate path="/reports/mine" what="see your reports">
+      <SignedInGate path="/reports/mine" what="seeYourReports">
         <Reports />
       </SignedInGate>
     </main>

@@ -17,7 +17,7 @@ export default function CategoriesPage() {
       <p className={ui.eyebrow}>Administration</p>
       <h1 className={ui.title}>Categories</h1>
       <p className={ui.lead}>The groups phenomena belong to. A map will show the phenomena of one category as layers of the same view.</p>
-      <AdminGate path="/admin/categories" what="manage categories">
+      <AdminGate path="/admin/categories" what="manageCategories">
         <Categories />
       </AdminGate>
     </main>

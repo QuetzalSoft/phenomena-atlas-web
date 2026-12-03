@@ -18,7 +18,7 @@ export default function RegionHistoryPage() {
           <h1 className={ui.title}>Region history</h1>
         </div>
       </div>
-      <AdminGate path="/admin/regions/history" what="see the history of the regions">
+      <AdminGate path="/admin/regions/history" what="seeRegionHistory">
         <PartitionHistory />
       </AdminGate>
     </main>

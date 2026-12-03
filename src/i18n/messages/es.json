@@ -1,0 +1,143 @@
+{
+  "Header": {
+    "mainNavigation": "Principal"
+  },
+  "Nav": {
+    "systemStatus": "Estado del sistema",
+    "accounts": "Cuentas",
+    "regions": "Regiones",
+    "phenomena": "Fenómenos"
+  },
+  "Auth": {
+    "signIn": "Iniciar sesión",
+    "signInAgain": "Iniciar sesión de nuevo",
+    "signUp": "Registrarse",
+    "signOut": "Cerrar sesión",
+    "signedIn": "Sesión iniciada"
+  },
+  "Language": {
+    "label": "Idioma",
+    "saveFailed": "No se pudo guardar tu idioma. Inténtalo de nuevo."
+  },
+  "Notice": {
+    "sessionExpiredTitle": "Tu sesión ha expirado",
+    "apiDidNotAnswerTitle": "La API no respondió",
+    "adminRequiredTitle": "Esta página requiere el rol de administrador"
+  },
+  "Gate": {
+    "signInAgainTo": "Inicia sesión de nuevo para {what}.",
+    "apiDidNotAnswer": "No se pudo cargar tu cuenta, así que esta página no puede saber si puedes {what}. Recarga la página para intentarlo de nuevo.",
+    "onlyAdmins": "Solo los administradores pueden {what}. Pide ayuda a un administrador si necesitas otro rol.",
+    "what": {
+      "manageCategories": "gestionar las categorías",
+      "definePhenomena": "definir fenómenos",
+      "seeRegionHistory": "ver el historial de las regiones",
+      "changeRegions": "cambiar las regiones",
+      "seeYourReports": "ver tus reportes",
+      "fileReport": "presentar un reporte"
+    },
+    "signedInUnknown": "No se pudo cargar tu cuenta, así que ahora no puedes {what}. Recarga la página para intentarlo de nuevo.",
+    "signInAgain": "Inicia sesión de nuevo"
+  },
+  "Account": {
+    "metaTitle": "Tu cuenta",
+    "eyebrow": "Tu cuenta",
+    "title": "Tus datos",
+    "signedInAs": "Sesión iniciada como <strong>{username}</strong>",
+    "sessionExpiredBody": "Inicia sesión de nuevo para ver tus datos.",
+    "loadFailedBody": "No se pudo cargar tu cuenta. Recarga la página para intentarlo de nuevo."
+  },
+  "Accounts": {
+    "metaTitle": "Cuentas",
+    "eyebrow": "Administración",
+    "title": "Cuentas y roles",
+    "sessionExpiredBody": "Inicia sesión de nuevo para gestionar las cuentas.",
+    "unknownBody": "No se pudo cargar tu cuenta, así que esta página no puede saber si puedes gestionar las cuentas. Recarga la página para intentarlo de nuevo.",
+    "adminRequiredBody": "Solo los administradores pueden ver y cambiar las cuentas. Pide ayuda a un administrador si necesitas otro rol.",
+    "loadFailedTitle": "No se pudieron cargar las cuentas",
+    "loadFailedBody": "La API no devolvió la lista de cuentas. Recarga la página para intentarlo de nuevo."
+  },
+  "ProfileForm": {
+    "firstName": "Nombre",
+    "lastName": "Apellido",
+    "email": "Correo electrónico",
+    "saving": "Guardando...",
+    "save": "Guardar",
+    "cancel": "Cancelar",
+    "saved": "Datos guardados.",
+    "signInAgain": "Inicia sesión de nuevo"
+  },
+  "AccountFailure": {
+    "unreachable": "La API no respondió. Revisa tu conexión e inténtalo de nuevo.",
+    "emailInUse": "Otra cuenta ya usa ese correo. Usa uno distinto.",
+    "detailsNotAccepted": "No se aceptaron los datos. Revisa los nombres y el correo, e inténtalo de nuevo.",
+    "updateUnavailable": "No se pudieron actualizar los datos en este momento. No se cambió nada. Inténtalo de nuevo.",
+    "notFound": "Esta cuenta ya no existe. Recarga la página.",
+    "sessionExpired": "Tu sesión ha expirado.",
+    "notAllowed": "No tienes permiso para cambiar estos datos.",
+    "updateGeneric": "No se pudieron actualizar los datos. Inténtalo de nuevo.",
+    "ownRoleChange": "No puedes cambiar tu propio rol. Otro administrador tiene que hacerlo.",
+    "invalidDateRange": "La fecha final es anterior a la fecha inicial.",
+    "adminRoleLost": "Ya no tienes el rol de administrador. Recarga la página.",
+    "roleChangeFailed": "No se pudo cambiar el rol. Inténtalo de nuevo.",
+    "loadFailed": "No se pudieron cargar las cuentas. Inténtalo de nuevo.",
+    "nextLoadFailed": "No se pudieron cargar las siguientes cuentas."
+  },
+  "AccountFilters": {
+    "ariaLabel": "Filtrar cuentas",
+    "search": "Buscar",
+    "searchPlaceholder": "Nombre, usuario o correo",
+    "role": "Rol",
+    "allRoles": "Todos los roles",
+    "created": "Creada (UTC)",
+    "createdFrom": "Creada desde",
+    "createdTo": "Creada hasta",
+    "to": "a",
+    "clear": "Borrar filtros",
+    "rangeError": "La fecha final es anterior a la fecha inicial."
+  },
+  "AccountsTable": {
+    "ariaLabel": "Cuentas",
+    "countPlain": "{count, plural, one {# cuenta} other {# cuentas}}",
+    "countMatching": "{count, plural, one {# cuenta coincidente} other {# cuentas coincidentes}}",
+    "countPlainLoaded": "{count, plural, one {# cuenta cargada} other {# cuentas cargadas}}",
+    "countMatchingLoaded": "{count, plural, one {# cuenta coincidente cargada} other {# cuentas coincidentes cargadas}}",
+    "colAccount": "Cuenta",
+    "colRole": "Rol",
+    "colCreated": "Creada",
+    "fixRange": "Corrige el rango de fechas para ver las cuentas.",
+    "loading": "Cargando cuentas...",
+    "noMatch": "Ninguna cuenta coincide con estos filtros.",
+    "none": "Aún no hay cuentas.",
+    "loadingMore": "Cargando...",
+    "loadMore": "Cargar más",
+    "neverSignedIn": "Nunca ha iniciado sesión",
+    "you": "Tú",
+    "editYourDetails": "Editar tus datos",
+    "editDetails": "Editar datos",
+    "roleOf": "Rol de {name}",
+    "thisAccount": "esta cuenta",
+    "anotherAdmin": "Otro administrador tiene que cambiar tu rol."
+  },
+  "Roles": {
+    "aboutRoles": "Acerca de los roles",
+    "dialogTitle": "Roles",
+    "close": "Cerrar",
+    "intro": "Cada cuenta tiene exactamente un rol. Cada rol puede hacer todo lo que puede hacer el anterior. El conjunto es fijo: cambiarlo es una decisión de producto, no un ajuste.",
+    "yourRole": "Tu rol",
+    "user": {
+      "label": "Usuario",
+      "purpose": "Consulta el atlas y presenta reportes de incidentes sobre los fenómenos."
+    },
+    "analyst": {
+      "label": "Analista",
+      "purpose": "Alimenta el atlas con datos y lee los reportes de incidentes individuales que lo sustentan.",
+      "includes": "Incluye todo lo que puede hacer un usuario."
+    },
+    "admin": {
+      "label": "Administrador",
+      "purpose": "Opera y gobierna el sistema: fenómenos, regiones, cuentas y sus roles.",
+      "includes": "Incluye todo lo que puede hacer un analista."
+    }
+  }
+}

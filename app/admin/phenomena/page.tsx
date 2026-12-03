@@ -17,7 +17,7 @@ export default function PhenomenaPage() {
       <p className={ui.eyebrow}>Administration</p>
       <h1 className={ui.title}>Phenomena</h1>
       <p className={ui.lead}>What the atlas maps. Each phenomenon defines what its reports record and how they colour the map.</p>
-      <AdminGate path="/admin/phenomena" what="define phenomena">
+      <AdminGate path="/admin/phenomena" what="definePhenomena">
         <Phenomena />
       </AdminGate>
     </main>

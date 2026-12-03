@@ -1,0 +1,143 @@
+{
+  "Header": {
+    "mainNavigation": "Main"
+  },
+  "Nav": {
+    "systemStatus": "System status",
+    "accounts": "Accounts",
+    "regions": "Regions",
+    "phenomena": "Phenomena"
+  },
+  "Auth": {
+    "signIn": "Sign in",
+    "signInAgain": "Sign in again",
+    "signUp": "Sign up",
+    "signOut": "Sign out",
+    "signedIn": "Signed in"
+  },
+  "Language": {
+    "label": "Language",
+    "saveFailed": "Your language could not be saved. Try again."
+  },
+  "Notice": {
+    "sessionExpiredTitle": "Your session has expired",
+    "apiDidNotAnswerTitle": "The API did not answer",
+    "adminRequiredTitle": "This page needs the admin role"
+  },
+  "Gate": {
+    "signInAgainTo": "Sign in again to {what}.",
+    "apiDidNotAnswer": "Your account could not be loaded, so this page cannot tell whether you may {what}. Reload the page to try again.",
+    "onlyAdmins": "Only admins can {what}. Ask an admin if you need a different role.",
+    "what": {
+      "manageCategories": "manage categories",
+      "definePhenomena": "define phenomena",
+      "seeRegionHistory": "see the history of the regions",
+      "changeRegions": "change the regions",
+      "seeYourReports": "see your reports",
+      "fileReport": "file a report"
+    },
+    "signedInUnknown": "Your account could not be loaded, so you cannot {what} right now. Reload the page to try again.",
+    "signInAgain": "Sign in again"
+  },
+  "Account": {
+    "metaTitle": "Your account",
+    "eyebrow": "Your account",
+    "title": "Your details",
+    "signedInAs": "Signed in as <strong>{username}</strong>",
+    "sessionExpiredBody": "Sign in again to see your details.",
+    "loadFailedBody": "Your account could not be loaded. Reload the page to try again."
+  },
+  "Accounts": {
+    "metaTitle": "Accounts",
+    "eyebrow": "Administration",
+    "title": "Accounts and roles",
+    "sessionExpiredBody": "Sign in again to manage accounts.",
+    "unknownBody": "Your account could not be loaded, so this page cannot tell whether you may manage accounts. Reload the page to try again.",
+    "adminRequiredBody": "Only admins can see and change accounts. Ask an admin if you need a different role.",
+    "loadFailedTitle": "Accounts could not be loaded",
+    "loadFailedBody": "The API did not return the list of accounts. Reload the page to try again."
+  },
+  "ProfileForm": {
+    "firstName": "First name",
+    "lastName": "Last name",
+    "email": "Email",
+    "saving": "Saving...",
+    "save": "Save",
+    "cancel": "Cancel",
+    "saved": "Details saved.",
+    "signInAgain": "Sign in again"
+  },
+  "AccountFailure": {
+    "unreachable": "The API did not answer. Check your connection and try again.",
+    "emailInUse": "Another account already uses that email. Use a different one.",
+    "detailsNotAccepted": "The details were not accepted. Check the names and the email, and try again.",
+    "updateUnavailable": "The details could not be updated right now. Nothing was changed. Try again.",
+    "notFound": "This account no longer exists. Reload the page.",
+    "sessionExpired": "Your session has expired.",
+    "notAllowed": "You are not allowed to change these details.",
+    "updateGeneric": "The details could not be updated. Try again.",
+    "ownRoleChange": "You cannot change your own role. Another admin has to do it.",
+    "invalidDateRange": "The end date is before the start date.",
+    "adminRoleLost": "You no longer have the admin role. Reload the page.",
+    "roleChangeFailed": "The role could not be changed. Try again.",
+    "loadFailed": "The accounts could not be loaded. Try again.",
+    "nextLoadFailed": "The next accounts could not be loaded."
+  },
+  "AccountFilters": {
+    "ariaLabel": "Filter accounts",
+    "search": "Search",
+    "searchPlaceholder": "Name, username or email",
+    "role": "Role",
+    "allRoles": "All roles",
+    "created": "Created (UTC)",
+    "createdFrom": "Created from",
+    "createdTo": "Created to",
+    "to": "to",
+    "clear": "Clear filters",
+    "rangeError": "The end date is before the start date."
+  },
+  "AccountsTable": {
+    "ariaLabel": "Accounts",
+    "countPlain": "{count, plural, one {# account} other {# accounts}}",
+    "countMatching": "{count, plural, one {# matching account} other {# matching accounts}}",
+    "countPlainLoaded": "{count, plural, one {# account loaded} other {# accounts loaded}}",
+    "countMatchingLoaded": "{count, plural, one {# matching account loaded} other {# matching accounts loaded}}",
+    "colAccount": "Account",
+    "colRole": "Role",
+    "colCreated": "Created",
+    "fixRange": "Fix the date range to see accounts.",
+    "loading": "Loading accounts...",
+    "noMatch": "No accounts match these filters.",
+    "none": "No accounts yet.",
+    "loadingMore": "Loading...",
+    "loadMore": "Load more",
+    "neverSignedIn": "Never signed in",
+    "you": "You",
+    "editYourDetails": "Edit your details",
+    "editDetails": "Edit details",
+    "roleOf": "Role of {name}",
+    "thisAccount": "this account",
+    "anotherAdmin": "Another admin has to change your role."
+  },
+  "Roles": {
+    "aboutRoles": "About roles",
+    "dialogTitle": "Roles",
+    "close": "Close",
+    "intro": "Every account holds exactly one role. Each role can do everything the one before it can. The set is fixed: changing it is a product decision, not a setting.",
+    "yourRole": "Your role",
+    "user": {
+      "label": "User",
+      "purpose": "Consumes the atlas and files incident reports about phenomena."
+    },
+    "analyst": {
+      "label": "Analyst",
+      "purpose": "Feeds the atlas with data and reads the individual incident reports behind it.",
+      "includes": "Includes everything a user can do."
+    },
+    "admin": {
+      "label": "Admin",
+      "purpose": "Operates and governs the system: phenomena, regions, accounts and their roles.",
+      "includes": "Includes everything an analyst can do."
+    }
+  }
+}

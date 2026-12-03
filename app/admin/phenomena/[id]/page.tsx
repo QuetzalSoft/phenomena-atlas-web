@@ -14,7 +14,7 @@ export default async function PhenomenonPage({ params }: { params: Promise<{ id:
   const { id } = await params;
   return (
     <main className={ui.page}>
-      <AdminGate path={`/admin/phenomena/${id}`} what="define phenomena">
+      <AdminGate path={`/admin/phenomena/${id}`} what="definePhenomena">
         <Editor id={id} />
       </AdminGate>
     </main>

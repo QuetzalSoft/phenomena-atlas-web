@@ -18,7 +18,7 @@ export default async function NewReportPage({ searchParams }: { searchParams: Pr
       <p className={ui.eyebrow}>Incident reports</p>
       <h1 className={ui.title}>File a report</h1>
       <p className={ui.lead}>Tell the atlas that something happened. Reports are not reviewed: each one counts toward the map of its phenomenon.</p>
-      <SignedInGate path={path} what="file a report">
+      <SignedInGate path={path} what="fileReport">
         <Form />
       </SignedInGate>
     </main>
