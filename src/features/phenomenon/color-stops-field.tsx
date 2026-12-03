@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { formatIndex, maxColorStops, minColorStops, rampColor, rampGradient, stopPosition } from "@/features/index-map/color-scale";
 import { CloseIcon } from "./icons";
 import { newScale, reversed, type StopItem, withStopAdded } from "./index-color-stops";
@@ -20,15 +21,16 @@ interface ColorStopsFieldProps {
  * takes; the colours come from one fixed ramp, so the admin only places the values.
  */
 export function ColorStopsField({ items, issue, canClear, disabled, onChange }: ColorStopsFieldProps) {
+  const t = useTranslations("ColorStops");
   if (items.length === 0) {
     return (
       <div className={styles.field}>
         <p className={styles.hint} data-testid="color-stops-empty">
-          No colour scale yet. The map needs one to be published.
+          {t("empty")}
         </p>
         <div>
           <button type="button" className={styles.linkButton} disabled={disabled} onClick={() => onChange(newScale())}>
-            Add a colour scale
+            {t("add")}
           </button>
         </div>
         {issue && <span id="color-stops-issue" className={styles.errorText}>{issue}</span>}
@@ -37,7 +39,7 @@ export function ColorStopsField({ items, issue, canClear, disabled, onChange }: 
   }
 
   const set = (uid: string, value: number | undefined) => onChange(items.map((item) => (item.uid === uid ? { ...item, value } : item)));
-  const label = (index: number) => (index === 0 ? "Greenest" : index === items.length - 1 ? "Reddest" : `Stop ${index + 1}`);
+  const label = (index: number) => (index === 0 ? t("greenest") : index === items.length - 1 ? t("reddest") : t("stopN", { n: index + 1 }));
   const preview = items.every((item) => item.value !== undefined && Number.isFinite(item.value));
 
   return (
@@ -54,7 +56,7 @@ export function ColorStopsField({ items, issue, canClear, disabled, onChange }: 
           </ol>
         )}
       </div>
-      <ol className={styles.stops} aria-label="Colour stops, from the greenest to the reddest" data-testid="color-stops">
+      <ol className={styles.stops} aria-label={t("listLabel")} data-testid="color-stops">
         {items.map((item, index) => (
           <li key={item.uid} className={styles.stop}>
             <span className={styles.stopSwatch} style={{ background: rampColor(stopPosition(index, items.length)) }} aria-hidden="true" />
@@ -71,8 +73,8 @@ export function ColorStopsField({ items, issue, canClear, disabled, onChange }: 
             <button
               type="button"
               className={styles.iconButton}
-              aria-label={index === 0 || index === items.length - 1 ? `Remove the ${label(index).toLowerCase()} stop` : `Remove ${label(index).toLowerCase()}`}
-              title="Remove"
+              aria-label={index === 0 || index === items.length - 1 ? t("removeAria", { name: label(index).toLowerCase() }) : t("removeNamed", { name: label(index).toLowerCase() })}
+              title={t("remove")}
               disabled={disabled || items.length <= minColorStops}
               onClick={() => onChange(items.filter((candidate) => candidate.uid !== item.uid))}
             >
@@ -83,14 +85,14 @@ export function ColorStopsField({ items, issue, canClear, disabled, onChange }: 
       </ol>
       <div className={styles.stopsActions}>
         <button type="button" className={styles.linkButton} disabled={disabled || items.length >= maxColorStops} onClick={() => onChange(withStopAdded(items))}>
-          Add a stop
+          {t("addStop")}
         </button>
         <button type="button" className={styles.linkButton} disabled={disabled} onClick={() => onChange(reversed(items))}>
-          Reverse
+          {t("reverse")}
         </button>
         {canClear && (
           <button type="button" className={styles.linkButton} disabled={disabled} onClick={() => onChange([])}>
-            Remove the colour scale
+            {t("clear")}
           </button>
         )}
       </div>
@@ -98,8 +100,7 @@ export function ColorStopsField({ items, issue, canClear, disabled, onChange }: 
         <span id="color-stops-issue" className={styles.errorText}>{issue}</span>
       ) : (
         <span id="color-stops-hint" className={styles.hint}>
-          From {minColorStops} to {maxColorStops} stops, from low to high, or from high to low when a higher index is better. An index beyond the first or last stop takes
-          its colour. Changing them only repaints the map.
+          {t("hint", { min: minColorStops, max: maxColorStops })}
         </span>
       )}
     </div>

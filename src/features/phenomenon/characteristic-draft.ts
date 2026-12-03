@@ -4,12 +4,13 @@ export type Characteristic = components["schemas"]["Characteristic"];
 export type CharacteristicType = Characteristic["type"];
 export type ChoiceOption = components["schemas"]["ChoiceOption"];
 
-export const characteristicTypeInfo: Record<CharacteristicType, { label: string; usableInFunction: boolean; description: string }> = {
-  number: { label: "Number", usableInFunction: true, description: "A quantity, such as the number of victims." },
-  boolean: { label: "Yes / no", usableInFunction: true, description: "Counts as 1 for yes and 0 for no." },
-  choice: { label: "Choice", usableInFunction: true, description: "One of a list of options, each with a weight." },
-  text: { label: "Text", usableInFunction: false, description: "Free text. Not usable in the weighting function." },
-  date: { label: "Date", usableInFunction: false, description: "A calendar date. Not usable in the weighting function." },
+/** Whether each type can be used in the weighting function. Its name is `CharacteristicType.<type>` in the messages. */
+export const characteristicTypeInfo: Record<CharacteristicType, { usableInFunction: boolean }> = {
+  number: { usableInFunction: true },
+  boolean: { usableInFunction: true },
+  choice: { usableInFunction: true },
+  text: { usableInFunction: false },
+  date: { usableInFunction: false },
 };
 
 export const characteristicTypes = Object.keys(characteristicTypeInfo) as CharacteristicType[];

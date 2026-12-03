@@ -2,6 +2,7 @@
 
 import type { components } from "@quetzalsoft/phenomena-atlas-contract";
 import { useMutation } from "@tanstack/react-query";
+import { useFormatter, useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, type ReactNode } from "react";
@@ -17,7 +18,7 @@ import { findIssues } from "./definition-issues";
 import { NumberField } from "./number-field";
 import { type StopItem, stopItemsOf, stopsOf } from "./index-color-stops";
 import { halfLifeIssue, indexSmoothingOf, restValueIssue, type SmoothingDraft, smoothingOf, smoothingText } from "./index-smoothing";
-import { failureCopy, statusInfo } from "./phenomenon-copy";
+import { failureKey, type PhenomenonFailureKey } from "./phenomenon-copy";
 import { amountOf, type IntervalAmount, intervalText, type IntervalUnit, intervalUnits, minutesOf } from "./refresh-interval";
 import { StatusBadge } from "./status-badge";
 import { WeightingEditor } from "./weighting-editor";
@@ -103,6 +104,10 @@ function changeOfSaved(phenomenon: Phenomenon): Change {
 
 /** An admin defines one phenomenon: its details, its characteristics and its weighting function. */
 export function PhenomenonEditor({ initial, categories: initialCategories }: { initial: Phenomenon; categories: Category[] }) {
+  const t = useTranslations("PhenomenonEditor");
+  const failures = useTranslations("PhenomenonFailure");
+  const definitionT = useTranslations("Definition");
+  const statusT = useTranslations("PhenomenonStatus");
   const api = useSessionApi();
   const router = useRouter();
   const [saved, setSaved] = useState(initial);
@@ -117,7 +122,7 @@ export function PhenomenonEditor({ initial, categories: initialCategories }: { i
   const definition = useMemo(() => changeOf(draft), [draft]);
   // Compares minutes, so showing the same interval in another unit is not a change.
   const dirty = JSON.stringify(definition) !== JSON.stringify(changeOfSaved(saved));
-  const allIssues = useMemo(() => findIssues(definition, saved.status), [definition, saved.status]);
+  const allIssues = useMemo(() => findIssues(definition, saved.status, definitionT), [definition, saved.status, definitionT]);
   // Problems in the function follow from other edits, such as retiring a characteristic it
   // uses, so they show straight away.
   const issues = useMemo(
@@ -139,34 +144,34 @@ export function PhenomenonEditor({ initial, categories: initialCategories }: { i
     }
   };
 
-  const refused = (error: unknown, fallback: string) => {
+  const refused = (error: unknown, fallback: PhenomenonFailureKey) => {
     const failure = error instanceof RequestFailed ? error : new RequestFailed(undefined, undefined);
     const path = failure.details?.path;
     setProblemPath(typeof path === "string" ? path : undefined);
     setMessage({
       tone: "error",
-      text: failureCopy(failure, fallback),
+      text: failures(failureKey(failure, fallback)),
       ...(failure.code === "phenomenon_revision_conflict" && {
         action: (
           <button type="button" className={ui.button} onClick={() => void loadLatest()}>
-            Load their version
+            {t("loadTheirs")}
           </button>
         ),
       }),
-      ...(failure.status === 401 && { action: <SignInLink label="Sign in again" /> }),
+      ...(failure.status === 401 && { action: <SignInLink label={t("signInAgain")} /> }),
     });
   };
 
   const loadLatest = async () => {
     const latest = await call(() => api.GET("/phenomena/{phenomenonId}", { params: { path: { phenomenonId: saved.id } } })).catch(() => undefined);
     if (!latest) {
-      setMessage({ tone: "error", text: "The latest version could not be loaded. Reload the page." });
+      setMessage({ tone: "error", text: t("latestFailed") });
       return;
     }
     setSaved(latest);
     setDraft(draftOf(latest));
     setProblemPath(undefined);
-    setMessage({ tone: "ok", text: "Showing the latest version." });
+    setMessage({ tone: "ok", text: t("showingLatest") });
   };
 
   const save = useMutation({
@@ -177,9 +182,9 @@ export function PhenomenonEditor({ initial, categories: initialCategories }: { i
       setSaved(updated);
       setDraft(draftOf(updated));
       setTriedToSave(false);
-      setMessage({ tone: "ok", text: "Saved." });
+      setMessage({ tone: "ok", text: t("saved") });
     },
-    onError: (error) => refused(error, "The phenomenon could not be saved. Try again."),
+    onError: (error) => refused(error, "saveFailed"),
   });
 
   const changeStatus = useMutation({
@@ -189,10 +194,10 @@ export function PhenomenonEditor({ initial, categories: initialCategories }: { i
     onSuccess: (updated) => {
       setSaved(updated);
       setDraft(draftOf(updated));
-      setMessage({ tone: "ok", text: updated.status === "published" ? "Published. Everyone can see it now." : "Archived. Only admins can see it now." });
+      setMessage({ tone: "ok", text: updated.status === "published" ? t("published") : t("archived") });
       router.refresh();
     },
-    onError: (error) => refused(error, "The status could not be changed. Try again."),
+    onError: (error) => refused(error, "statusFailed"),
   });
 
   const remove = useMutation({
@@ -203,7 +208,7 @@ export function PhenomenonEditor({ initial, categories: initialCategories }: { i
     },
     onError: (error) => {
       setConfirmingDelete(false);
-      refused(error, "The draft could not be deleted. Try again.");
+      refused(error, "deleteFailed");
     },
   });
 
@@ -241,19 +246,19 @@ export function PhenomenonEditor({ initial, categories: initialCategories }: { i
 
   let statusHint: string | undefined;
   if (dirty) {
-    statusHint = "Save or discard your changes first.";
+    statusHint = t("hintDirty");
   } else if (saved.status !== "published" && savedBlanks.length > 0) {
-    statusHint = "Fill in every part of the weighting function to publish.";
+    statusHint = t("hintFill");
   } else if (saved.status !== "published" && saved.categoryId === undefined) {
-    statusHint = "Choose a category to publish.";
+    statusHint = t("hintCategory");
   } else if (saved.status !== "published" && saved.indexColorStops === null) {
-    statusHint = "Add a colour scale to publish.";
+    statusHint = t("hintColours");
   }
 
   return (
     <>
       <Link href="/admin/phenomena" className={styles.backLink}>
-        ← All phenomena
+        {t("back")}
       </Link>
       <div className={styles.titleRow}>
         <h1 className={ui.title} data-testid="phenomenon-name">{saved.name}</h1>
@@ -261,7 +266,7 @@ export function PhenomenonEditor({ initial, categories: initialCategories }: { i
       </div>
 
       <div className={styles.statusBar}>
-        <p className={styles.muted}>{statusInfo[saved.status].explanation}</p>
+        <p className={styles.muted}>{statusT(`${saved.status}.explanation`)}</p>
         <StatusActions
           status={saved.status}
           disabled={busy || dirty}
@@ -277,9 +282,9 @@ export function PhenomenonEditor({ initial, categories: initialCategories }: { i
 
       <div className={styles.sections}>
         <section className={styles.card} aria-labelledby="details-title">
-          <h2 id="details-title" className={styles.cardTitle}>Details</h2>
+          <h2 id="details-title" className={styles.cardTitle}>{t("details")}</h2>
           <div className={styles.field}>
-            <label htmlFor="phenomenon-name">Name</label>
+            <label htmlFor="phenomenon-name">{t("name")}</label>
             <input
               id="phenomenon-name"
               className={styles.input}
@@ -293,7 +298,7 @@ export function PhenomenonEditor({ initial, categories: initialCategories }: { i
             {nameIssue && <span id="name-issue" className={styles.errorText}>{nameIssue}</span>}
           </div>
           <div className={styles.field}>
-            <label htmlFor="phenomenon-description">Description</label>
+            <label htmlFor="phenomenon-description">{t("description")}</label>
             <textarea
               id="phenomenon-description"
               className={styles.input}
@@ -303,10 +308,10 @@ export function PhenomenonEditor({ initial, categories: initialCategories }: { i
               aria-describedby="description-hint"
               onChange={(event) => change({ description: event.target.value })}
             />
-            <span id="description-hint" className={styles.hint}>What the phenomenon is and what its map shows. Public once published.</span>
+            <span id="description-hint" className={styles.hint}>{t("descriptionHint")}</span>
           </div>
           <div className={styles.field}>
-            <label htmlFor="phenomenon-category">Category</label>
+            <label htmlFor="phenomenon-category">{t("category")}</label>
             <CategoryPicker
               id="phenomenon-category"
               categories={categories}
@@ -322,7 +327,7 @@ export function PhenomenonEditor({ initial, categories: initialCategories }: { i
               <span id="category-issue" className={styles.errorText}>{categoryIssue}</span>
             ) : (
               <span id="category-hint" className={styles.hint}>
-                The group a map shows it in, as one layer among the phenomena of the same category. Needed to publish.
+                {t("categoryHint")}
               </span>
             )}
           </div>
@@ -330,9 +335,9 @@ export function PhenomenonEditor({ initial, categories: initialCategories }: { i
 
         <section className={styles.card} aria-labelledby="characteristics-title">
           <div>
-            <h2 id="characteristics-title" className={styles.cardTitle}>Characteristics</h2>
+            <h2 id="characteristics-title" className={styles.cardTitle}>{t("characteristicsTitle")}</h2>
             <p className={styles.muted}>
-              The fields every report of this phenomenon carries. Once saved, a characteristic keeps its key and type, and can be retired but not removed, because reports already filed may carry it.
+              {t("characteristicsLead")}
             </p>
           </div>
           <CharacteristicsEditor items={draft.items} onChange={changeItems} onAdd={addCharacteristic} issues={issues} problemPath={problemPath} disabled={busy} />
@@ -340,10 +345,9 @@ export function PhenomenonEditor({ initial, categories: initialCategories }: { i
 
         <section className={styles.card} aria-labelledby="function-title">
           <div>
-            <h2 id="function-title" className={styles.cardTitle}>Weighting function</h2>
+            <h2 id="function-title" className={styles.cardTitle}>{t("functionTitle")}</h2>
             <p className={styles.muted}>
-              How the reports located in each region become the index that colours it on the map. It can use the region&apos;s population and the
-              number, yes/no and choice characteristics above.
+              {t("functionLead")}
             </p>
           </div>
           <WeightingEditor
@@ -358,10 +362,9 @@ export function PhenomenonEditor({ initial, categories: initialCategories }: { i
 
         <section className={styles.card} aria-labelledby="refresh-title">
           <div>
-            <h2 id="refresh-title" className={styles.cardTitle}>Map refresh</h2>
+            <h2 id="refresh-title" className={styles.cardTitle}>{t("refreshTitle")}</h2>
             <p className={styles.muted}>
-              How often the index on this phenomenon&apos;s map is recomputed. It is recomputed at least once per interval, and in between the map shows the
-              last index computed. Public once published.
+              {t("refreshLead")}
             </p>
           </div>
           <RefreshIntervalField
@@ -383,10 +386,9 @@ export function PhenomenonEditor({ initial, categories: initialCategories }: { i
 
         <section className={styles.card} aria-labelledby="colours-title">
           <div>
-            <h2 id="colours-title" className={styles.cardTitle}>Map colours</h2>
+            <h2 id="colours-title" className={styles.cardTitle}>{t("coloursTitle")}</h2>
             <p className={styles.muted}>
-              Where the map turns from green to red, as index values. The first stop is the greenest and the last the reddest, so a region is red because its
-              index is worrying, not because it is the highest. Regions with no index are greyed out. Needed to publish.
+              {t("coloursLead")}
             </p>
           </div>
           <ColorStopsField
@@ -407,15 +409,15 @@ export function PhenomenonEditor({ initial, categories: initialCategories }: { i
               {message.action}
             </div>
           ) : (
-            <p>{issues.size > 0 ? `${issues.size === 1 ? "One thing needs" : `${issues.size} things need`} fixing before saving.` : "You have unsaved changes."}</p>
+            <p>{issues.size > 0 ? t("fixing", { count: issues.size }) : t("unsaved")}</p>
           )}
           {dirty && (
             <div className={styles.actions}>
               <button type="button" className={ui.button} onClick={discard} disabled={busy}>
-                Discard
+                {t("discard")}
               </button>
               <button type="button" className={`${ui.button} ${styles.primary}`} onClick={trySave} disabled={busy || issues.size > 0}>
-                {save.isPending ? "Saving..." : "Save"}
+                {save.isPending ? t("saving") : t("save")}
               </button>
             </div>
           )}
@@ -436,10 +438,12 @@ interface RefreshIntervalFieldProps {
 
 /** An amount and a unit. Changing the unit keeps the amount: 6 hours becomes 6 days. */
 function RefreshIntervalField({ value, minutes, issue, disabled, onChange }: RefreshIntervalFieldProps) {
+  const t = useTranslations("PhenomenonEditor");
+  const definitionT = useTranslations("Definition");
   const describedBy = issue ? "refresh-issue" : "refresh-text";
   return (
     <div className={styles.field}>
-      <label htmlFor="refresh-amount">Refresh every</label>
+      <label htmlFor="refresh-amount">{t("refreshEvery")}</label>
       <div className={styles.intervalRow}>
         <NumberField
           id="refresh-amount"
@@ -453,13 +457,13 @@ function RefreshIntervalField({ value, minutes, issue, disabled, onChange }: Ref
         />
         <select
           className={styles.input}
-          aria-label="Unit"
+          aria-label={t("unit")}
           value={value.unit}
           disabled={disabled}
           onChange={(event) => onChange({ ...value, unit: event.target.value as IntervalUnit })}
         >
           {[...intervalUnits].reverse().map((info) => (
-            <option key={info.unit} value={info.unit}>{info.plural}</option>
+            <option key={info.unit} value={info.unit}>{t(`unitName.${info.unit}`)}</option>
           ))}
         </select>
       </div>
@@ -467,7 +471,7 @@ function RefreshIntervalField({ value, minutes, issue, disabled, onChange }: Ref
         <span id="refresh-issue" className={styles.errorText}>{issue}</span>
       ) : (
         <span id="refresh-text" className={styles.hint} data-testid="refresh-interval-text">
-          {Number.isInteger(minutes) ? intervalText(minutes) : ""}
+          {Number.isInteger(minutes) ? intervalText(minutes, definitionT) : ""}
         </span>
       )}
     </div>
@@ -486,18 +490,21 @@ interface SmoothingFieldProps {
 
 /** A switch, and while it is on, the half-life and the rest value. */
 function SmoothingField({ value, smoothing, halfLifeIssue: halfLifeError, restIssue, disabled, onChange }: SmoothingFieldProps) {
-  const valid = smoothing !== null && halfLifeIssue(smoothing.halfLifeMinutes) === undefined && restValueIssue(smoothing.restValue) === undefined;
+  const t = useTranslations("PhenomenonEditor");
+  const definitionT = useTranslations("Definition");
+  const format = useFormatter();
+  const valid = smoothing !== null && halfLifeIssue(smoothing.halfLifeMinutes, definitionT) === undefined && restValueIssue(smoothing.restValue, definitionT) === undefined;
   return (
     <div className={styles.smoothing}>
       <label className={styles.check}>
         <input type="checkbox" checked={value.enabled} disabled={disabled} onChange={(event) => onChange({ ...value, enabled: event.target.checked })} />
-        Let old reports fade
+        {t("fade")}
       </label>
       {value.enabled ? (
         <>
           <div className={styles.smoothingFields}>
             <div className={styles.field}>
-              <label htmlFor="half-life-amount">Half-life</label>
+              <label htmlFor="half-life-amount">{t("halfLife")}</label>
               <div className={styles.intervalRow}>
                 <NumberField
                   id="half-life-amount"
@@ -511,20 +518,20 @@ function SmoothingField({ value, smoothing, halfLifeIssue: halfLifeError, restIs
                 />
                 <select
                   className={styles.input}
-                  aria-label="Half-life unit"
+                  aria-label={t("halfLifeUnit")}
                   value={value.halfLife.unit}
                   disabled={disabled}
                   onChange={(event) => onChange({ ...value, halfLife: { ...value.halfLife, unit: event.target.value as IntervalUnit } })}
                 >
                   {[...intervalUnits].reverse().map((info) => (
-                    <option key={info.unit} value={info.unit}>{info.plural}</option>
+                    <option key={info.unit} value={info.unit}>{t(`unitName.${info.unit}`)}</option>
                   ))}
                 </select>
               </div>
               {halfLifeError && <span id="half-life-issue" className={styles.errorText}>{halfLifeError}</span>}
             </div>
             <div className={styles.field}>
-              <label htmlFor="rest-value">Rest value</label>
+              <label htmlFor="rest-value">{t("restValue")}</label>
               <NumberField
                 id="rest-value"
                 className={`${styles.input} ${styles.restInput}`}
@@ -538,15 +545,14 @@ function SmoothingField({ value, smoothing, halfLifeIssue: halfLifeError, restIs
             </div>
           </div>
           <span id="smoothing-text" className={styles.hint} data-testid="smoothing-text">
-            {valid ? smoothingText(smoothing) : ""}
+            {valid ? smoothingText(smoothing, definitionT, (rest) => format.number(rest, { maximumFractionDigits: 6 })) : ""}
           </span>
           <span className={styles.hint}>
-            Each refresh blends the reports filed since the previous one with the index so far. Pick a rest value that means calm for this phenomenon,
-            such as 0. Changing the weighting function, a choice&apos;s weights or the regions starts again from every report.
+            {t("smoothingHint")}
           </span>
         </>
       ) : (
-        <span className={styles.hint} data-testid="smoothing-text">Every refresh computes the index from all of the phenomenon&apos;s reports.</span>
+        <span className={styles.hint} data-testid="smoothing-text">{t("smoothingOff")}</span>
       )}
     </div>
   );
@@ -564,15 +570,16 @@ interface StatusActionsProps {
 }
 
 function StatusActions({ status, disabled, canPublish, confirmingDelete, onConfirmDelete, onStatus, onDelete, pending }: StatusActionsProps) {
+  const t = useTranslations("PhenomenonEditor");
   if (confirmingDelete) {
     return (
-      <div className={styles.confirm} role="group" aria-label="Delete this draft">
-        <span>Delete this draft for good?</span>
+      <div className={styles.confirm} role="group" aria-label={t("deleteGroup")}>
+        <span>{t("confirmDelete")}</span>
         <button type="button" className={`${ui.button} ${styles.danger}`} onClick={onDelete} disabled={pending === "delete"}>
-          {pending === "delete" ? "Deleting..." : "Delete"}
+          {pending === "delete" ? t("deleting") : t("delete")}
         </button>
         <button type="button" className={ui.button} onClick={() => onConfirmDelete(false)} disabled={pending === "delete"}>
-          Cancel
+          {t("cancel")}
         </button>
       </div>
     );
@@ -581,17 +588,17 @@ function StatusActions({ status, disabled, canPublish, confirmingDelete, onConfi
     <div className={styles.actions}>
       {status === "draft" && (
         <button type="button" className={`${ui.button} ${styles.danger}`} onClick={() => onConfirmDelete(true)} disabled={disabled}>
-          Delete draft
+          {t("deleteDraft")}
         </button>
       )}
       {status === "published" && (
         <button type="button" className={ui.button} onClick={() => onStatus("archived")} disabled={disabled}>
-          {pending === "status" ? "Archiving..." : "Archive"}
+          {pending === "status" ? t("archiving") : t("archive")}
         </button>
       )}
       {status !== "published" && (
         <button type="button" className={`${ui.button} ${styles.primary}`} onClick={() => onStatus("published")} disabled={disabled || !canPublish}>
-          {pending === "status" ? "Publishing..." : status === "archived" ? "Publish again" : "Publish"}
+          {pending === "status" ? t("publishing") : status === "archived" ? t("publishAgain") : t("publish")}
         </button>
       )}
     </div>

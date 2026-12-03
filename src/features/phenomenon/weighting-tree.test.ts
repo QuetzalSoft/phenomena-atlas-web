@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { t } from "@/i18n/test-translator";
 import {
   blank,
   blankPaths,
@@ -38,8 +39,8 @@ describe("navigating the tree by the API's paths", () => {
 
   it("replaces one node and leaves the rest untouched", () => {
     const replaced = replaceAt(tree, "/weightingFunction/left/right", count);
-    expect(formulaText(replaced, labelOf)).toBe("Sum of Severity ÷ Number of reports × 1000");
-    expect(formulaText(tree, labelOf)).toBe("Sum of Severity ÷ Population × 1000");
+    expect(formulaText(replaced, labelOf, t)).toBe("Sum of Severity ÷ Number of reports × 1000");
+    expect(formulaText(tree, labelOf, t)).toBe("Sum of Severity ÷ Population × 1000");
     expect(replaceAt(tree, "/weightingFunction", blank)).toEqual(blank);
   });
 
@@ -59,14 +60,14 @@ describe("navigating the tree by the API's paths", () => {
 
 describe("the formula as text", () => {
   it("adds only the parentheses the tree needs", () => {
-    expect(formulaText(op("multiply", op("add", count, number(1)), population), labelOf)).toBe("(Number of reports + 1) × Population");
-    expect(formulaText(op("add", op("multiply", count, number(2)), population), labelOf)).toBe("Number of reports × 2 + Population");
-    expect(formulaText(op("subtract", count, op("subtract", number(1), number(2))), labelOf)).toBe("Number of reports − (1 − 2)");
-    expect(formulaText(op("divide", count, op("divide", number(1), number(2))), labelOf)).toBe("Number of reports ÷ (1 ÷ 2)");
+    expect(formulaText(op("multiply", op("add", count, number(1)), population), labelOf, t)).toBe("(Number of reports + 1) × Population");
+    expect(formulaText(op("add", op("multiply", count, number(2)), population), labelOf, t)).toBe("Number of reports × 2 + Population");
+    expect(formulaText(op("subtract", count, op("subtract", number(1), number(2))), labelOf, t)).toBe("Number of reports − (1 − 2)");
+    expect(formulaText(op("divide", count, op("divide", number(1), number(2))), labelOf, t)).toBe("Number of reports ÷ (1 ÷ 2)");
   });
 
   it("marks blanks", () => {
-    expect(formulaText(op("divide", count, blank), labelOf)).toBe("Number of reports ÷ ?");
+    expect(formulaText(op("divide", count, blank), labelOf, t)).toBe("Number of reports ÷ ?");
   });
 });
 

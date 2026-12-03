@@ -1,8 +1,8 @@
 "use client";
 
 import type { components } from "@quetzalsoft/phenomena-atlas-contract";
+import { useTranslations } from "next-intl";
 import { useId } from "react";
-import { characteristicTypeInfo } from "./characteristic-draft";
 import { Formula } from "./formula";
 import { CloseIcon } from "./icons";
 import { NumberField } from "./number-field";
@@ -41,6 +41,7 @@ interface WeightingEditorProps {
  * function can be incomplete but never malformed.
  */
 export function WeightingEditor({ tree, characteristics, onChange, issues, problemPath, disabled }: WeightingEditorProps) {
+  const t = useTranslations("Weighting");
   const labelOf = (key: string) => characteristics.find((characteristic) => characteristic.key === key)?.label || key;
   const usable = usableCharacteristics(characteristics);
   const firstIssuePath = [...issues.keys()].find((path) => path.startsWith(rootPath));
@@ -57,7 +58,7 @@ export function WeightingEditor({ tree, characteristics, onChange, issues, probl
       </div>
       {usable.length === 0 && (
         <p className={styles.hint}>
-          Add a number, yes/no or choice characteristic to aggregate it here. Until then, the function can count reports and use the population.
+          {t("addHint")}
         </p>
       )}
     </div>
@@ -74,19 +75,22 @@ interface BlockContext {
 }
 
 /** A label for a position in the tree, so screen reader users know which part a control changes. */
-function placeName(path: NodePath): string {
+function placeName(path: NodePath, t: ReturnType<typeof useTranslations<"Weighting">>): string {
   if (path === rootPath) {
-    return "the function";
+    return t("theFunction");
   }
   const steps = path.slice(rootPath.length + 1).split("/");
-  return `part ${steps.map((step) => (step === "left" ? "1" : "2")).join(".")}`;
+  return t("partN", { path: steps.map((step) => (step === "left" ? "1" : "2")).join(".") });
 }
 
 function Block({ node, path, context }: { node: WeightingExpression; path: NodePath; context: BlockContext }) {
+  const t = useTranslations("Weighting");
+  const definitionT = useTranslations("Definition");
+  const typeT = useTranslations("CharacteristicType");
   const issue = context.issues.get(path);
   const problem = context.problemPath === path || context.problemPath?.startsWith(`${path}/characteristicKey`) || issue !== undefined;
   const issueId = useId();
-  const place = placeName(path);
+  const place = placeName(path, t);
 
   const issueText = issue && (
     <p id={issueId} className={`${styles.errorText} ${styles.blockIssue}`}>
@@ -111,14 +115,14 @@ function Block({ node, path, context }: { node: WeightingExpression; path: NodeP
         <div className={styles.groupHeader}>
           <select
             className={`${styles.input} ${styles.compact}`}
-            aria-label={`Operation of ${place}`}
+            aria-label={t("operationOf", { place })}
             value={node.operator}
             disabled={context.disabled}
             onChange={(event) => context.replace(path, { ...node, operator: event.target.value as WeightingOperator })}
           >
             {operators.map((operator) => (
               <option key={operator} value={operator}>
-                {operatorInfo[operator].label} ({operatorInfo[operator].symbol})
+                {definitionT(`operator.${operator}`)} ({operatorInfo[operator].symbol})
               </option>
             ))}
           </select>
@@ -140,10 +144,10 @@ function Block({ node, path, context }: { node: WeightingExpression; path: NodeP
       <div className={styles.blockBody}>
         {node.kind === "number" && (
           <>
-            <span className={styles.blockKind}>Number</span>
+            <span className={styles.blockKind}>{t("number")}</span>
             <NumberField
               className={`${styles.input} ${styles.compact} ${styles.numberInput}`}
-              aria-label={`Number in ${place}`}
+              aria-label={t("numberIn", { place })}
               aria-describedby={issue ? issueId : undefined}
               aria-invalid={!Number.isFinite(node.value) || undefined}
               value={node.value}
@@ -154,16 +158,16 @@ function Block({ node, path, context }: { node: WeightingExpression; path: NodeP
         )}
         {node.kind === "population" && (
           <>
-            <span className={styles.blockKind}>Region</span>
-            <span>Population</span>
+            <span className={styles.blockKind}>{t("region")}</span>
+            <span>{definitionT("population")}</span>
           </>
         )}
         {node.kind === "aggregate" && (
           <>
-            <span className={styles.blockKind}>Reports</span>
+            <span className={styles.blockKind}>{t("reports")}</span>
             <select
               className={`${styles.input} ${styles.compact}`}
-              aria-label={`Aggregate of ${place}`}
+              aria-label={t("aggregateOf", { place })}
               value={node.function}
               disabled={context.disabled}
               onChange={(event) => {
@@ -172,15 +176,15 @@ function Block({ node, path, context }: { node: WeightingExpression; path: NodeP
               }}
             >
               {aggregateFunctions.map((fn) => (
-                <option key={fn} value={fn}>{aggregateInfo[fn].label}</option>
+                <option key={fn} value={fn}>{definitionT(`aggregate.${fn}`)}</option>
               ))}
             </select>
             {aggregateInfo[node.function].needsCharacteristic && (
               <>
-                <span>of</span>
+                <span>{t("of")}</span>
                 <select
                   className={`${styles.input} ${styles.compact}`}
-                  aria-label={`Characteristic of ${place}`}
+                  aria-label={t("characteristicOf", { place })}
                   aria-invalid={problem || undefined}
                   aria-describedby={issue ? issueId : undefined}
                   value={node.characteristicKey ?? ""}
@@ -189,12 +193,12 @@ function Block({ node, path, context }: { node: WeightingExpression; path: NodeP
                 >
                   {(node.characteristicKey === undefined || !context.usable.some((c) => c.key === node.characteristicKey)) && (
                     <option value={node.characteristicKey ?? ""} disabled>
-                      {node.characteristicKey === undefined ? "Choose a characteristic" : context.labelOf(node.characteristicKey)}
+                      {node.characteristicKey === undefined ? t("chooseCharacteristic") : context.labelOf(node.characteristicKey)}
                     </option>
                   )}
                   {context.usable.map((characteristic) => (
                     <option key={characteristic.key} value={characteristic.key}>
-                      {characteristic.label || characteristic.key} ({characteristicTypeInfo[characteristic.type].label.toLowerCase()})
+                      {characteristic.label || characteristic.key} ({typeT(`${characteristic.type}.label`).toLowerCase()})
                     </option>
                   ))}
                 </select>
@@ -220,6 +224,8 @@ function aggregate(fn: AggregateFunction, key: string | undefined, usable: Chara
 
 /** What an empty part can become. */
 function Filler({ place, context, onPick, describedBy }: { place: string; context: BlockContext; onPick: (node: WeightingExpression) => void; describedBy: string | undefined }) {
+  const t = useTranslations("Weighting");
+  const definitionT = useTranslations("Definition");
   const pick = (choice: string) => {
     const [group, value] = choice.split(":") as [string, string];
     if (group === "value") {
@@ -235,31 +241,30 @@ function Filler({ place, context, onPick, describedBy }: { place: string; contex
   return (
     <select
       className={`${styles.input} ${styles.compact}`}
-      aria-label={`Fill ${place}`}
+      aria-label={t("fillAria", { place })}
       aria-describedby={describedBy}
       value=""
       disabled={context.disabled}
       onChange={(event) => pick(event.target.value)}
     >
       <option value="" disabled>
-        Choose a value or an operation...
+        {t("choose")}
       </option>
-      <optgroup label="Value">
-        <option value="value:number">Number</option>
-        <option value="value:population">Population of the region</option>
+      <optgroup label={t("groupValue")}>
+        <option value="value:number">{t("number")}</option>
+        <option value="value:population">{t("populationOption")}</option>
       </optgroup>
-      <optgroup label="From the reports in the region">
+      <optgroup label={t("groupReports")}>
         {aggregateFunctions.map((fn) => (
           <option key={fn} value={`aggregate:${fn}`} disabled={aggregateInfo[fn].needsCharacteristic && noUsable}>
-            {aggregateInfo[fn].label}
-            {aggregateInfo[fn].needsCharacteristic ? " of a characteristic" : ""}
+            {aggregateInfo[fn].needsCharacteristic ? t("ofACharacteristic", { name: definitionT(`aggregate.${fn}`) }) : definitionT(`aggregate.${fn}`)}
           </option>
         ))}
       </optgroup>
-      <optgroup label="Operation">
+      <optgroup label={t("groupOperation")}>
         {operators.map((operator) => (
           <option key={operator} value={`operation:${operator}`}>
-            {operatorInfo[operator].label} ({operatorInfo[operator].symbol})
+            {definitionT(`operator.${operator}`)} ({operatorInfo[operator].symbol})
           </option>
         ))}
       </optgroup>
@@ -267,38 +272,32 @@ function Filler({ place, context, onPick, describedBy }: { place: string; contex
   );
 }
 
-const combineLabel: Record<WeightingOperator, string> = {
-  add: "+ Add to it",
-  subtract: "− Subtract from it",
-  multiply: "× Multiply it",
-  divide: "÷ Divide it",
-};
-
 function BlockTools({ node, path, place, context }: { node: WeightingExpression; path: NodePath; place: string; context: BlockContext }) {
+  const t = useTranslations("Weighting");
   return (
     <div className={styles.blockTools}>
       <select
         className={`${styles.input} ${styles.compact} ${styles.combine}`}
-        aria-label={`Combine ${place} with an operation`}
-        title="Combine with an operation"
+        aria-label={t("combineAria", { place })}
+        title={t("combineTitle")}
         value=""
         disabled={context.disabled}
         onChange={(event) => context.replace(path, wrap(node, event.target.value as WeightingOperator))}
       >
         <option value="" disabled>
-          Combine...
+          {t("combine")}
         </option>
         {operators.map((operator) => (
           <option key={operator} value={operator}>
-            {combineLabel[operator]}
+            {t(`combineOp.${operator}`)}
           </option>
         ))}
       </select>
       <button
         type="button"
         className={styles.iconButton}
-        aria-label={`Clear ${place}`}
-        title="Clear"
+        aria-label={t("clearAria", { place })}
+        title={t("clear")}
         disabled={context.disabled}
         onClick={() => context.replace(path, blank)}
       >

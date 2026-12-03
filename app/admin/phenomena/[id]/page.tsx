@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import ui from "@/components/ui.module.css";
 import { AdminGate } from "@/features/account/admin-gate";
 import { Notice } from "@/features/account/notice";
 import { PhenomenonEditor } from "@/features/phenomenon/phenomenon-editor";
 import { getViewer } from "@/lib/api/server";
 
-export const metadata: Metadata = { title: "Phenomenon" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("Phenomena");
+  return { title: t("phenomenonMetaTitle") };
+}
 
 // The definition changes at any time, and the page depends on who is asking.
 export const dynamic = "force-dynamic";
@@ -22,12 +26,13 @@ export default async function PhenomenonPage({ params }: { params: Promise<{ id:
 }
 
 async function Editor({ id }: { id: string }) {
+  const t = await getTranslations("Phenomena");
   const viewer = await getViewer();
   if (viewer.state !== "signed-in") {
     return null;
   }
   const phenomenonId = Number(id);
-  const notFound = <Notice title="There is no such phenomenon">It may have been deleted. Go back to the list of phenomena.</Notice>;
+  const notFound = <Notice title={t("notFoundTitle")}>{t("notFoundBody")}</Notice>;
   if (!Number.isInteger(phenomenonId) || phenomenonId < 1) {
     return notFound;
   }
@@ -41,5 +46,5 @@ async function Editor({ id }: { id: string }) {
   if (result?.response.status === 404) {
     return notFound;
   }
-  return <Notice title="The phenomenon could not be loaded">The API did not return it. Reload the page to try again.</Notice>;
+  return <Notice title={t("editorLoadFailedTitle")}>{t("editorLoadFailedBody")}</Notice>;
 }

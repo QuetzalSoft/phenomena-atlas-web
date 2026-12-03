@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { t } from "@/i18n/test-translator";
 import {
   colorStopsIssue,
   fillColorExpression,
@@ -100,18 +101,18 @@ describe("the map expression", () => {
 
 describe("stop issues", () => {
   it("accepts 2 to 7 strictly increasing or decreasing numbers", () => {
-    expect(colorStopsIssue([0, 1])).toBeUndefined();
-    expect(colorStopsIssue([5, 0, -5])).toBeUndefined();
-    expect(colorStopsIssue([1, 2, 3, 4, 5, 6, 7])).toBeUndefined();
+    expect(colorStopsIssue([0, 1], t)).toBeUndefined();
+    expect(colorStopsIssue([5, 0, -5], t)).toBeUndefined();
+    expect(colorStopsIssue([1, 2, 3, 4, 5, 6, 7], t)).toBeUndefined();
   });
 
   it("refuses too few or too many, an empty stop, a repeated value or a change of direction", () => {
-    expect(colorStopsIssue([1])).toMatch(/2 to 7/);
-    expect(colorStopsIssue([1, 2, 3, 4, 5, 6, 7, 8])).toMatch(/2 to 7/);
-    expect(colorStopsIssue([1, undefined])).toMatch(/number/);
-    expect(colorStopsIssue([1, Number.NaN])).toMatch(/number/);
-    expect(colorStopsIssue([1, 1])).toMatch(/greater/);
-    expect(colorStopsIssue([0, 10, 5])).toMatch(/greater/);
+    expect(colorStopsIssue([1], t)).toMatch(/2 to 7/);
+    expect(colorStopsIssue([1, 2, 3, 4, 5, 6, 7, 8], t)).toMatch(/2 to 7/);
+    expect(colorStopsIssue([1, undefined], t)).toMatch(/number/);
+    expect(colorStopsIssue([1, Number.NaN], t)).toMatch(/number/);
+    expect(colorStopsIssue([1, 1], t)).toMatch(/greater/);
+    expect(colorStopsIssue([0, 10, 5], t)).toMatch(/greater/);
   });
 });
 
