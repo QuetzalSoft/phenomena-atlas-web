@@ -75,11 +75,41 @@ bun run test:e2e     # production build against the mock API in tests/e2e/mock-a
 `/dashboard` checks the API from the server and from the browser. With the API from
 `../api` running, it is the quickest way to see the whole chain work.
 
+## Language
+
+The interface is available in Spanish (the default) and English, with `next-intl` and no
+language in the URL. ADR 0025 in the system repository explains the choice and how the
+language is picked: a signed-in person's account (`account.locale`) wins, then the
+`NEXT_LOCALE` cookie of a visitor, then the browser's `Accept-Language`, then Spanish.
+`src/i18n/request.ts` does that on the server for every request.
+
+- Every word a person reads goes through a message, never a literal in a component:
+  `useTranslations("Namespace")` in client and synchronous components,
+  `getTranslations` in async server ones. Add the message to **both**
+  `src/i18n/messages/es.json` and `en.json`; `messages.test.ts` fails when their keys
+  differ, and the types come from `en.json`, so a missing key does not compile.
+- Group messages by screen or feature (`Regions`, `IncidentReport`...). Failures from the
+  API are chosen by the contract's error `code`, never by its message, and map to a key of
+  a `*Failure` namespace; the component translates the key.
+- Plurals, selects and numbers go in the message (ICU: `{count, plural, one {...} other {...}}`),
+  not in code that appends an "s". Dates and numbers shown to people go through
+  `useFormatter`, or `dateLocale` where a plain `Intl.DateTimeFormat` is needed.
+- Pure logic that produces text (validation, interval and formula text) takes a translator
+  as an argument (`DefinitionT`, `ReportT` in `src/i18n/definition-translator.ts`). Its
+  unit tests pass the English one from `src/i18n/test-translator.ts`.
+- What admins write (phenomena, characteristics, regions, categories) is content, not
+  interface, and is shown as written.
+- The language dropdown (`src/components/language-select.tsx`) saves the choice in the
+  account first, through `PUT /accounts/me/locale`, and only then in the cookie. The web
+  has no server actions, so this is a client call followed by `router.refresh()`.
+- The end-to-end suite runs in English: the mock accounts have `locale: "en"` and the
+  browser sends `en-US`. `tests/e2e/language.spec.ts` covers the switch.
+
 ## Conventions
 
-- All project text is English: code, comments, commits, documentation. This includes
-  user-facing copy; localisation is a separate concern, not a reason to mix languages
-  in the source.
+- All project text is English: code, comments, commits, documentation. The words the
+  interface shows are not in the source: they are messages in `src/i18n/messages/`, in
+  Spanish and English (see "Language").
 - `main` is production, `develop` integrates the sprint (ADR 0005 in the system
   repository). Branch off `develop` and open pull requests into it. `main` only takes
   releases from `develop` and fixes from `hotfix/*`.
