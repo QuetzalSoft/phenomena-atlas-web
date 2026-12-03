@@ -2,6 +2,7 @@
 
 import type { components } from "@quetzalsoft/phenomena-atlas-contract";
 import { useQuery } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef } from "react";
 import { NavigationControl, type MapRef } from "react-map-gl/maplibre";
 import { SearchSelect, type SearchSelectOption } from "@/components/search-select";
@@ -55,6 +56,7 @@ interface RegionSelectProps {
 
 /** Picks a region of the current partition by name, with a search box to narrow the list. */
 export function RegionSelect({ id, partition, municipalities, value, onChange, invalid, disabled, ...aria }: RegionSelectProps) {
+  const t = useTranslations("Regions");
   const options = useMemo(() => regionOptions(partition, municipalities), [partition, municipalities]);
   return (
     <SearchSelect
@@ -62,8 +64,8 @@ export function RegionSelect({ id, partition, municipalities, value, onChange, i
       options={options}
       value={value}
       onChange={onChange}
-      placeholder="Choose a region"
-      searchLabel="Search regions by name"
+      placeholder={t("choose")}
+      searchLabel={t("searchLabel")}
       invalid={invalid}
       disabled={disabled}
       aria-describedby={aria["aria-describedby"]}
@@ -77,6 +79,7 @@ export function RegionSelect({ id, partition, municipalities, value, onChange, i
  * a report records a region, never a point (ADR 0013 in the system repository).
  */
 export function RegionPreview({ partition, municipalities, regionId }: { partition: RegionPartition; municipalities: MunicipalityCollection | undefined; regionId: number | undefined }) {
+  const t = useTranslations("Regions");
   const regions = useMemo(
     () => partition.features.map((region) => ({ key: `r${region.id}`, id: region.id, ...region.properties, geometry: region.geometry })),
     [partition],
@@ -112,7 +115,7 @@ export function RegionPreview({ partition, municipalities, regionId }: { partiti
         <RegionLayers regions={regions} municipalities={municipalities} selectedKey={selected ? `r${selected.id}` : undefined} />
       </AtlasMapLazy>
       <p className={styles.pickerCaption} aria-live="polite">
-        {selected ? `Showing ${selected.properties.name}.` : "The region you choose is shown here."}
+        {selected ? t("showing", { name: selected.properties.name }) : t("chooseHint")}
       </p>
     </div>
   );
