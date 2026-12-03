@@ -15,6 +15,7 @@ type AccountPage = components["schemas"]["AccountPage"];
 type Role = components["schemas"]["Role"];
 type ErrorBody = components["schemas"]["Error"];
 type AccountProfile = components["schemas"]["AccountProfile"];
+type Locale = components["schemas"]["Locale"];
 type ChangeRoleBody = paths["/accounts/{accountId}/role"]["put"]["requestBody"]["content"]["application/json"];
 type MunicipalityCollection = components["schemas"]["MunicipalityCollection"];
 type Region = components["schemas"]["Region"];
@@ -75,6 +76,8 @@ export interface SeedAccount {
   name?: string;
   /** Defaults to one minute after the previous seed account, starting on 2026-01-01. */
   createdAt?: string;
+  /** Defaults to English, which the tests are written in. */
+  locale?: Locale;
 }
 
 const port = Number(process.env.MOCK_API_PORT ?? 8100);
@@ -319,7 +322,7 @@ function accountOf(claims: Claims): Account {
   let entry = accounts.find((candidate) => candidate.subject === claims.sub);
   if (!entry) {
     const role: Role = claims.preferred_username && admins.has(claims.preferred_username) ? "admin" : "user";
-    entry = { subject: claims.sub, account: { id: randomUUID(), role, createdAt: new Date().toISOString() } };
+    entry = { subject: claims.sub, account: { id: randomUUID(), role, locale: "en", createdAt: new Date().toISOString() } };
     accounts.push(entry);
   }
   entry.account = edited.has(claims.sub)
@@ -336,6 +339,27 @@ function accountOf(claims: Claims): Account {
 }
 
 /** Changes an account's details as the API does: duplicates are refused, and nothing changes on a failure. */
+/** A language the next `PUT /accounts/me/locale` refuses, to test the failure. */
+let localeFailure: { status: 400 | 401 | 404 | 409; code: string } | undefined;
+
+async function chooseLocale(request: IncomingMessage, response: ServerResponse, accountId: string) {
+  const body = await readJson<{ locale?: unknown }>(request);
+  if (localeFailure) {
+    const { status, code } = localeFailure;
+    localeFailure = undefined;
+    return fail(response, status, code, "Mocked failure.");
+  }
+  const entry = accounts.find((candidate) => candidate.account.id === accountId);
+  if (!entry) {
+    return fail(response, 404, "account_not_found", "No account has that id.");
+  }
+  if (body.locale !== "es" && body.locale !== "en") {
+    return fail(response, 400, "invalid_request", "Not a language.");
+  }
+  entry.account = { ...entry.account, locale: body.locale };
+  return send(response, 200, entry.account);
+}
+
 async function editProfile(request: IncomingMessage, response: ServerResponse, accountId: string) {
   const body = await readJson<AccountProfile>(request);
   if (profileFailure) {
@@ -379,13 +403,14 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
     mode = "ok";
     roleChangeFailure = undefined;
     profileFailure = undefined;
+    localeFailure = undefined;
     edited = new Set();
     resetRegions();
     resetPhenomena();
     resetCategories();
     resetReports();
     const createdAt = Date.parse("2026-01-01T00:00:00Z");
-    accounts = seed.map(({ username, role, name, createdAt: at }, index) => ({
+    accounts = seed.map(({ username, role, name, createdAt: at, locale }, index) => ({
       subject: randomUUID(),
       account: {
         id: randomUUID(),
@@ -393,9 +418,14 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
         ...(name && { name, firstName: name.split(" ")[0], lastName: name.split(" ").slice(1).join(" ") }),
         email: `${username}@example.test`,
         role,
+        locale: locale ?? "en",
         createdAt: at ?? new Date(createdAt + index * 60_000).toISOString(),
       },
     }));
+    return send(response, 200, {});
+  }
+  if (route === "POST /__mock/locale-failure") {
+    localeFailure = await readJson<NonNullable<typeof localeFailure>>(request);
     return send(response, 200, {});
   }
   if (route === "POST /__mock/profile-failure") {
@@ -480,7 +510,7 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
   if (route === "POST /__mock/save-as-someone-else") {
     // Another admin saves first: the next save from the page is based on an old version.
     const latest = versions.at(-1)!;
-    const someone: Account = { id: randomUUID(), username: "other-admin", role: "admin", createdAt: "2026-01-01T00:00:00Z" };
+    const someone: Account = { id: randomUUID(), username: "other-admin", role: "admin", locale: "en", createdAt: "2026-01-01T00:00:00Z" };
     const first = latest.regions[0]!;
     return send(
       response,
@@ -622,6 +652,11 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
     };
     reports.push({ authorId: me.id, report });
     return send(response, 201, report);
+  }
+
+  // Anyone may choose their own language.
+  if (route === "PUT /accounts/me/locale") {
+    return chooseLocale(request, response, me.id);
   }
 
   // Anyone may edit their own details.

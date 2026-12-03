@@ -6,7 +6,10 @@
     "systemStatus": "System status",
     "accounts": "Accounts",
     "regions": "Regions",
-    "phenomena": "Phenomena"
+    "phenomena": "Phenomena",
+    "fileReport": "File a report",
+    "myReports": "My reports",
+    "categories": "Categories"
   },
   "Auth": {
     "signIn": "Sign in",

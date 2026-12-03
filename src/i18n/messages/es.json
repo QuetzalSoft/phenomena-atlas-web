@@ -6,7 +6,10 @@
     "systemStatus": "Estado del sistema",
     "accounts": "Cuentas",
     "regions": "Regiones",
-    "phenomena": "Fenómenos"
+    "phenomena": "Fenómenos",
+    "fileReport": "Presentar un reporte",
+    "myReports": "Mis reportes",
+    "categories": "Categorías"
   },
   "Auth": {
     "signIn": "Iniciar sesión",
