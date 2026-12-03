@@ -22,9 +22,9 @@ describe("keys", () => {
 describe("changing the type of a new characteristic", () => {
   it("keeps the fields every type shares and resets the rest", () => {
     const yesNo: Characteristic = { type: "boolean", key: "weapon", label: "Weapon", description: "Any weapon", required: true, retired: false };
-    const category = withType(yesNo, "category");
-    expect(category).toMatchObject({ type: "category", key: "weapon", label: "Weapon", description: "Any weapon", required: true });
-    expect(category.type === "category" && category.options).toHaveLength(1);
-    expect(withType(category, "text")).toEqual({ ...yesNo, type: "text", maxLength: 500 });
+    const choice = withType(yesNo, "choice");
+    expect(choice).toMatchObject({ type: "choice", key: "weapon", label: "Weapon", description: "Any weapon", required: true });
+    expect(choice.type === "choice" && choice.options).toHaveLength(1);
+    expect(withType(choice, "text")).toEqual({ ...yesNo, type: "text", maxLength: 500 });
   });
 });

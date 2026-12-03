@@ -87,11 +87,11 @@ export function size(tree: WeightingExpression): { nodes: number; depth: number 
   return { nodes: 1 + left.nodes + right.nodes, depth: 1 + Math.max(left.depth, right.depth) };
 }
 
-/** The characteristics an aggregate can use: numbers, yes/no and categories that are not retired. */
+/** The characteristics an aggregate can use: numbers, yes/no and choices that are not retired. */
 export function usableCharacteristics(characteristics: readonly Characteristic[]): Characteristic[] {
   return characteristics.filter(
     (characteristic) =>
-      !characteristic.retired && (characteristic.type === "number" || characteristic.type === "boolean" || characteristic.type === "category"),
+      !characteristic.retired && (characteristic.type === "number" || characteristic.type === "boolean" || characteristic.type === "choice"),
   );
 }
 

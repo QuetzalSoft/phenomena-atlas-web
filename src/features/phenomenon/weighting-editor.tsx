@@ -57,7 +57,7 @@ export function WeightingEditor({ tree, characteristics, onChange, issues, probl
       </div>
       {usable.length === 0 && (
         <p className={styles.hint}>
-          Add a number, yes/no or category characteristic to aggregate it here. Until then, the function can count reports and use the population.
+          Add a number, yes/no or choice characteristic to aggregate it here. Until then, the function can count reports and use the population.
         </p>
       )}
     </div>

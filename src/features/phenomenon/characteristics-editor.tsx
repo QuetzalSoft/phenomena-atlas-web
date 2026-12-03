@@ -3,7 +3,7 @@
 import { Field } from "@/components/field";
 import ui from "@/components/ui.module.css";
 import {
-  type CategoryOption,
+  type ChoiceOption,
   type Characteristic,
   characteristicTypeInfo,
   characteristicTypes,
@@ -280,18 +280,18 @@ function TypeSettings({ item, path, onChange, issues, disabled }: { item: Charac
     );
   }
 
-  if (value.type === "category") {
-    return <CategoryOptions item={item} path={path} onChange={onChange} issues={issues} disabled={disabled} />;
+  if (value.type === "choice") {
+    return <ChoiceOptions item={item} path={path} onChange={onChange} issues={issues} disabled={disabled} />;
   }
 
   return null;
 }
 
-function CategoryOptions({ item, path, onChange, issues, disabled }: { item: CharacteristicItem; path: string; onChange: (item: CharacteristicItem) => void; issues: ReadonlyMap<string, string>; disabled: boolean }) {
-  const value = item.value as Extract<Characteristic, { type: "category" }>;
-  const savedKeys = new Set(item.saved?.type === "category" ? item.saved.options.map((option) => option.key) : []);
-  const setOptions = (options: CategoryOption[]) => onChange({ ...item, value: { ...value, options } });
-  const setOption = (index: number, option: CategoryOption) => setOptions(value.options.map((current, position) => (position === index ? option : current)));
+function ChoiceOptions({ item, path, onChange, issues, disabled }: { item: CharacteristicItem; path: string; onChange: (item: CharacteristicItem) => void; issues: ReadonlyMap<string, string>; disabled: boolean }) {
+  const value = item.value as Extract<Characteristic, { type: "choice" }>;
+  const savedKeys = new Set(item.saved?.type === "choice" ? item.saved.options.map((option) => option.key) : []);
+  const setOptions = (options: ChoiceOption[]) => onChange({ ...item, value: { ...value, options } });
+  const setOption = (index: number, option: ChoiceOption) => setOptions(value.options.map((current, position) => (position === index ? option : current)));
   const optionsIssue = issues.get(`${path}/options`);
 
   return (
@@ -301,7 +301,7 @@ function CategoryOptions({ item, path, onChange, issues, disabled }: { item: Cha
         <span>Weight</span>
         <span />
       </div>
-      <ul className={styles.options} aria-label={`Options of ${value.label || "the category"}`}>
+      <ul className={styles.options} aria-label={`Options of ${value.label || "the choice"}`}>
         {value.options.map((option, index) => {
           const optionPath = `${path}/options/${index}`;
           const saved = savedKeys.has(option.key);
@@ -309,7 +309,7 @@ function CategoryOptions({ item, path, onChange, issues, disabled }: { item: Cha
           const weightIssue = issues.get(`${optionPath}/weight`);
           const optionName = option.label.trim() || `option ${index + 1}`;
           return (
-            <li key={index} className={styles.option} data-retired={option.retired || undefined} data-testid="category-option">
+            <li key={index} className={styles.option} data-retired={option.retired || undefined} data-testid="choice-option">
               <div>
                 <input
                   className={styles.input}

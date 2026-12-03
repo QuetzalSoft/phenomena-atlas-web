@@ -1,0 +1,431 @@
+/* The home page: a phenomenon's index painted on the regions, with its legend over the map. */
+
+.page {
+  max-width: var(--page-width);
+  margin: 0 auto;
+  padding: 28px 24px 32px;
+}
+
+.header {
+  margin-bottom: 16px;
+}
+
+.lead {
+  margin: 8px 0 16px;
+  max-width: 60ch;
+  color: var(--text-muted);
+}
+
+.loading,
+.problem {
+  margin: 0;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text-muted);
+}
+
+.problem {
+  color: var(--danger);
+}
+
+/* Layer picker */
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 24px;
+  margin-bottom: 16px;
+}
+
+
+.control {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.controlLabel {
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.select {
+  min-width: 200px;
+  max-width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+
+.select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  position: relative;
+  display: inline-flex;
+}
+
+/* The radio stays in the accessibility tree and takes keyboard focus; the pill is its label. */
+.chip input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.chip span {
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.chip input:hover + span {
+  background: var(--neutral-bg);
+}
+
+.chip input:checked + span {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.chip input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.description {
+  margin: -4px 0 16px;
+  max-width: 70ch;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+/* Map */
+
+.mapFrame {
+  position: relative;
+  height: calc(100vh - 260px);
+  min-height: 460px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--neutral-bg);
+}
+
+.legend {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  width: 280px;
+  max-width: calc(100% - 24px);
+  padding: 12px 14px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.08);
+}
+
+.legendTitle {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.legendRamp {
+  height: 12px;
+  border-radius: 3px;
+}
+
+.legendStops {
+  position: relative;
+  height: 20px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.legendStops li {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.legendStops li[data-edge="start"] {
+  transform: none;
+}
+
+.legendStops li[data-edge="end"] {
+  transform: translateX(-100%);
+}
+
+.legendNoIndex {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.noIndexSwatch {
+  flex: none;
+  width: 18px;
+  height: 12px;
+  border-radius: 3px;
+  background: repeating-linear-gradient(-45deg, #8b929c 0 1px, #c9cdd3 1px 4px);
+}
+
+.legendMeta,
+.legendNote {
+  margin: 6px 0 0;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.legendNote {
+  color: var(--warn);
+}
+
+/* Tooltip, inside MapLibre's popup, which is always light. */
+
+.tooltip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: #16191f;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.tooltipMuted {
+  color: #5b6372;
+  font-size: 12px;
+}
+
+.tooltipValue {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tooltipSwatch {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12);
+}
+
+.tooltipSwatch[data-no-index="true"] {
+  background: repeating-linear-gradient(-45deg, #8b929c 0 1px, #c9cdd3 1px 4px) !important;
+}
+
+@media (max-width: 560px) {
+  .page {
+    padding: 20px 16px 24px;
+  }
+
+  .control,
+  .select {
+    width: 100%;
+  }
+
+  .mapFrame {
+    height: 70vh;
+    min-height: 380px;
+  }
+
+  /* Above MapLibre's attribution, which keeps the bottom-right corner. */
+  .legend {
+    left: 8px;
+    right: 8px;
+    bottom: 36px;
+    width: auto;
+    max-width: none;
+  }
+}
+
+/* History slider, under the map */
+
+/* Room for the header, the picker with a description and the slider, so all of it fits the screen. */
+.mapFrame:has(+ .history) {
+  height: calc(100vh - 440px);
+  min-height: 400px;
+}
+
+.history {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.playButton {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-text);
+  cursor: pointer;
+}
+
+/* The play triangle looks centred a pixel to the right. */
+.playButton:not([data-playing]) svg {
+  margin-left: 2px;
+}
+
+.playButton:hover {
+  filter: brightness(1.08);
+}
+
+.playButton:focus-visible,
+.nowButton:focus-visible,
+.historyRange:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.historyTrack {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.historyMoment {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.historyNowBadge,
+.historyPastBadge {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.historyNowBadge {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+
+.historyPastBadge {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+
+.historyRange {
+  width: 100%;
+  margin: 4px 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.historyEnds {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.nowButton {
+  flex: none;
+  padding: 7px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.nowButton:hover:not(:disabled) {
+  background: var(--neutral-bg);
+}
+
+.nowButton:disabled {
+  color: var(--text-muted);
+  cursor: default;
+  opacity: 0.6;
+}
+
+@media (max-width: 560px) {
+  .mapFrame:has(+ .history) {
+    height: 62vh;
+  }
+
+  .history {
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 12px;
+  }
+
+  .historyTrack {
+    flex-basis: calc(100% - 56px);
+  }
+
+  .nowButton {
+    width: 100%;
+  }
+
+  /* A whole row is too much for a button that does nothing yet. */
+  .nowButton:disabled {
+    display: none;
+  }
+}

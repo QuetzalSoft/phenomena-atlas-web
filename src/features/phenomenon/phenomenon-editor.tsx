@@ -7,12 +7,16 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState, type ReactNode } from "react";
 import ui from "@/components/ui.module.css";
 import { SignInLink } from "@/features/account/sign-in-link";
+import { CategoryPicker } from "@/features/category/category-picker";
 import { call, RequestFailed } from "@/lib/api/request";
 import { useSessionApi } from "@/lib/api/use-session-api";
 import { newCharacteristic } from "./characteristic-draft";
+import { ColorStopsField } from "./color-stops-field";
 import { type CharacteristicItem, CharacteristicsEditor } from "./characteristics-editor";
 import { findIssues } from "./definition-issues";
 import { NumberField } from "./number-field";
+import { type StopItem, stopItemsOf, stopsOf } from "./index-color-stops";
+import { halfLifeIssue, indexSmoothingOf, restValueIssue, type SmoothingDraft, smoothingOf, smoothingText } from "./index-smoothing";
 import { failureCopy, statusInfo } from "./phenomenon-copy";
 import { amountOf, type IntervalAmount, intervalText, type IntervalUnit, intervalUnits, minutesOf } from "./refresh-interval";
 import { StatusBadge } from "./status-badge";
@@ -24,14 +28,24 @@ type Phenomenon = components["schemas"]["Phenomenon"];
 type Status = components["schemas"]["PhenomenonStatus"];
 type PhenomenonChange = components["schemas"]["PhenomenonChange"];
 /** What a save sends, but the revision it is based on. */
-type Change = Omit<PhenomenonChange, "baseRevision"> & { refreshIntervalMinutes: number };
+type Change = Omit<PhenomenonChange, "baseRevision"> & {
+  refreshIntervalMinutes: number;
+  indexSmoothing: IndexSmoothing | null;
+  indexColorStops: number[] | null;
+  categoryId: number | null;
+};
+type IndexSmoothing = components["schemas"]["IndexSmoothing"];
+type Category = components["schemas"]["Category"];
 
 interface Draft {
   name: string;
   description: string;
+  categoryId: number | undefined;
   items: CharacteristicItem[];
   weightingFunction: WeightingExpression;
   refreshInterval: IntervalAmount;
+  smoothing: SmoothingDraft;
+  colorStops: StopItem[];
 }
 
 interface Message {
@@ -47,23 +61,30 @@ function draftOf(phenomenon: Phenomenon): Draft {
   return {
     name: phenomenon.name,
     description: phenomenon.description,
+    categoryId: phenomenon.categoryId,
     items: phenomenon.characteristics.map((characteristic) => ({ uid: nextUid(), value: characteristic, saved: characteristic, keyEdited: false })),
     weightingFunction: phenomenon.weightingFunction,
     refreshInterval: amountOf(phenomenon.refreshIntervalMinutes),
+    smoothing: smoothingOf(phenomenon.indexSmoothing),
+    colorStops: stopItemsOf(phenomenon.indexColorStops),
   };
 }
 
 /**
- * The change a save sends. It always carries the refresh interval, so the API never falls
- * back to keeping the current one. NaN while the interval field holds no number.
+ * The change a save sends. It always carries the index settings and the category, so the
+ * API never falls back to keeping the current ones. NaN while a number field holds no number;
+ * null for no category.
  */
 function changeOf(draft: Draft): Change {
   return {
     name: draft.name.trim(),
     description: draft.description.trim(),
+    categoryId: draft.categoryId ?? null,
     characteristics: draft.items.map((item) => item.value),
     weightingFunction: draft.weightingFunction,
     refreshIntervalMinutes: minutesOf(draft.refreshInterval),
+    indexSmoothing: indexSmoothingOf(draft.smoothing),
+    indexColorStops: stopsOf(draft.colorStops),
   };
 }
 
@@ -71,17 +92,21 @@ function changeOfSaved(phenomenon: Phenomenon): Change {
   return {
     name: phenomenon.name,
     description: phenomenon.description,
+    categoryId: phenomenon.categoryId ?? null,
     characteristics: phenomenon.characteristics,
     weightingFunction: phenomenon.weightingFunction,
     refreshIntervalMinutes: phenomenon.refreshIntervalMinutes,
+    indexSmoothing: phenomenon.indexSmoothing,
+    indexColorStops: phenomenon.indexColorStops,
   };
 }
 
 /** An admin defines one phenomenon: its details, its characteristics and its weighting function. */
-export function PhenomenonEditor({ initial }: { initial: Phenomenon }) {
+export function PhenomenonEditor({ initial, categories: initialCategories }: { initial: Phenomenon; categories: Category[] }) {
   const api = useSessionApi();
   const router = useRouter();
   const [saved, setSaved] = useState(initial);
+  const [categories, setCategories] = useState(initialCategories);
   const [draft, setDraft] = useState(() => draftOf(initial));
   const [message, setMessage] = useState<Message>();
   const [problemPath, setProblemPath] = useState<string>();
@@ -101,6 +126,10 @@ export function PhenomenonEditor({ initial }: { initial: Phenomenon }) {
   );
   const nameIssue = issues.get("/name");
   const intervalIssue = issues.get("/refreshIntervalMinutes");
+  const categoryIssue = issues.get("/categoryId") ?? (problemPath === "/categoryId" ? message?.text : undefined);
+  const halfLifeIssueText = issues.get("/indexSmoothing/halfLifeMinutes");
+  const restIssue = issues.get("/indexSmoothing/restValue");
+  const stopsIssue = issues.get("/indexColorStops") ?? (problemPath === "/indexColorStops" ? message?.text : undefined);
 
   const change = (patch: Partial<Draft>) => {
     setDraft((current) => ({ ...current, ...patch }));
@@ -215,6 +244,10 @@ export function PhenomenonEditor({ initial }: { initial: Phenomenon }) {
     statusHint = "Save or discard your changes first.";
   } else if (saved.status !== "published" && savedBlanks.length > 0) {
     statusHint = "Fill in every part of the weighting function to publish.";
+  } else if (saved.status !== "published" && saved.categoryId === undefined) {
+    statusHint = "Choose a category to publish.";
+  } else if (saved.status !== "published" && saved.indexColorStops === null) {
+    statusHint = "Add a colour scale to publish.";
   }
 
   return (
@@ -232,7 +265,7 @@ export function PhenomenonEditor({ initial }: { initial: Phenomenon }) {
         <StatusActions
           status={saved.status}
           disabled={busy || dirty}
-          canPublish={savedBlanks.length === 0}
+          canPublish={savedBlanks.length === 0 && saved.categoryId !== undefined && saved.indexColorStops !== null}
           confirmingDelete={confirmingDelete}
           onConfirmDelete={setConfirmingDelete}
           onStatus={(status) => changeStatus.mutate(status)}
@@ -272,6 +305,27 @@ export function PhenomenonEditor({ initial }: { initial: Phenomenon }) {
             />
             <span id="description-hint" className={styles.hint}>What the phenomenon is and what its map shows. Public once published.</span>
           </div>
+          <div className={styles.field}>
+            <label htmlFor="phenomenon-category">Category</label>
+            <CategoryPicker
+              id="phenomenon-category"
+              categories={categories}
+              value={draft.categoryId}
+              onChange={(categoryId) => change({ categoryId })}
+              onCategories={setCategories}
+              disabled={busy}
+              invalid={!!categoryIssue}
+              aria-describedby={categoryIssue ? "category-issue" : "category-hint"}
+              errorId="category-create-error"
+            />
+            {categoryIssue ? (
+              <span id="category-issue" className={styles.errorText}>{categoryIssue}</span>
+            ) : (
+              <span id="category-hint" className={styles.hint}>
+                The group a map shows it in, as one layer among the phenomena of the same category. Needed to publish.
+              </span>
+            )}
+          </div>
         </section>
 
         <section className={styles.card} aria-labelledby="characteristics-title">
@@ -289,7 +343,7 @@ export function PhenomenonEditor({ initial }: { initial: Phenomenon }) {
             <h2 id="function-title" className={styles.cardTitle}>Weighting function</h2>
             <p className={styles.muted}>
               How the reports located in each region become the index that colours it on the map. It can use the region&apos;s population and the
-              number, yes/no and category characteristics above.
+              number, yes/no and choice characteristics above.
             </p>
           </div>
           <WeightingEditor
@@ -316,6 +370,31 @@ export function PhenomenonEditor({ initial }: { initial: Phenomenon }) {
             issue={intervalIssue}
             disabled={busy}
             onChange={(refreshInterval) => change({ refreshInterval })}
+          />
+          <SmoothingField
+            value={draft.smoothing}
+            smoothing={definition.indexSmoothing}
+            halfLifeIssue={halfLifeIssueText}
+            restIssue={restIssue}
+            disabled={busy}
+            onChange={(smoothing) => change({ smoothing })}
+          />
+        </section>
+
+        <section className={styles.card} aria-labelledby="colours-title">
+          <div>
+            <h2 id="colours-title" className={styles.cardTitle}>Map colours</h2>
+            <p className={styles.muted}>
+              Where the map turns from green to red, as index values. The first stop is the greenest and the last the reddest, so a region is red because its
+              index is worrying, not because it is the highest. Regions with no index are greyed out. Needed to publish.
+            </p>
+          </div>
+          <ColorStopsField
+            items={draft.colorStops}
+            issue={stopsIssue}
+            canClear={saved.status === "draft"}
+            disabled={busy}
+            onChange={(colorStops) => change({ colorStops })}
           />
         </section>
       </div>
@@ -390,6 +469,84 @@ function RefreshIntervalField({ value, minutes, issue, disabled, onChange }: Ref
         <span id="refresh-text" className={styles.hint} data-testid="refresh-interval-text">
           {Number.isInteger(minutes) ? intervalText(minutes) : ""}
         </span>
+      )}
+    </div>
+  );
+}
+
+interface SmoothingFieldProps {
+  value: SmoothingDraft;
+  /** What a save sends: null when off, NaN in a field while it is not a number. */
+  smoothing: IndexSmoothing | null;
+  halfLifeIssue: string | undefined;
+  restIssue: string | undefined;
+  disabled: boolean;
+  onChange: (value: SmoothingDraft) => void;
+}
+
+/** A switch, and while it is on, the half-life and the rest value. */
+function SmoothingField({ value, smoothing, halfLifeIssue: halfLifeError, restIssue, disabled, onChange }: SmoothingFieldProps) {
+  const valid = smoothing !== null && halfLifeIssue(smoothing.halfLifeMinutes) === undefined && restValueIssue(smoothing.restValue) === undefined;
+  return (
+    <div className={styles.smoothing}>
+      <label className={styles.check}>
+        <input type="checkbox" checked={value.enabled} disabled={disabled} onChange={(event) => onChange({ ...value, enabled: event.target.checked })} />
+        Let old reports fade
+      </label>
+      {value.enabled ? (
+        <>
+          <div className={styles.smoothingFields}>
+            <div className={styles.field}>
+              <label htmlFor="half-life-amount">Half-life</label>
+              <div className={styles.intervalRow}>
+                <NumberField
+                  id="half-life-amount"
+                  className={styles.input}
+                  value={value.halfLife.amount}
+                  min={0}
+                  disabled={disabled}
+                  aria-invalid={!!halfLifeError || undefined}
+                  aria-describedby={halfLifeError ? "half-life-issue" : "smoothing-text"}
+                  onValueChange={(amount) => onChange({ ...value, halfLife: { ...value.halfLife, amount } })}
+                />
+                <select
+                  className={styles.input}
+                  aria-label="Half-life unit"
+                  value={value.halfLife.unit}
+                  disabled={disabled}
+                  onChange={(event) => onChange({ ...value, halfLife: { ...value.halfLife, unit: event.target.value as IntervalUnit } })}
+                >
+                  {[...intervalUnits].reverse().map((info) => (
+                    <option key={info.unit} value={info.unit}>{info.plural}</option>
+                  ))}
+                </select>
+              </div>
+              {halfLifeError && <span id="half-life-issue" className={styles.errorText}>{halfLifeError}</span>}
+            </div>
+            <div className={styles.field}>
+              <label htmlFor="rest-value">Rest value</label>
+              <NumberField
+                id="rest-value"
+                className={`${styles.input} ${styles.restInput}`}
+                value={value.rest}
+                disabled={disabled}
+                aria-invalid={!!restIssue || undefined}
+                aria-describedby={restIssue ? "rest-issue" : "smoothing-text"}
+                onValueChange={(rest) => onChange({ ...value, rest })}
+              />
+              {restIssue && <span id="rest-issue" className={styles.errorText}>{restIssue}</span>}
+            </div>
+          </div>
+          <span id="smoothing-text" className={styles.hint} data-testid="smoothing-text">
+            {valid ? smoothingText(smoothing) : ""}
+          </span>
+          <span className={styles.hint}>
+            Each refresh blends the reports filed since the previous one with the index so far. Pick a rest value that means calm for this phenomenon,
+            such as 0. Changing the weighting function, a choice&apos;s weights or the regions starts again from every report.
+          </span>
+        </>
+      ) : (
+        <span className={styles.hint} data-testid="smoothing-text">Every refresh computes the index from all of the phenomenon&apos;s reports.</span>
       )}
     </div>
   );
