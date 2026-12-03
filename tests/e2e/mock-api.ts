@@ -213,6 +213,7 @@ function storePhenomenon(
   refreshIntervalMinutes = 60,
   indexSmoothing: Phenomenon["indexSmoothing"] = null,
   indexColorStops: number[] | null = null,
+  indexLevels: Phenomenon["indexLevels"] = null,
 ): Phenomenon {
   const now = new Date().toISOString();
   const phenomenon: Phenomenon = {
@@ -221,6 +222,7 @@ function storePhenomenon(
     refreshIntervalMinutes,
     indexSmoothing,
     indexColorStops,
+    indexLevels,
     status,
     revision: 1,
     createdAt: now,
@@ -415,17 +417,18 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
   if (route === "POST /__mock/phenomena") {
     // Stores phenomena as if an admin had defined them before the test.
     const { items } = await readJson<{
-      items: (PhenomenonDefinition & Partial<Pick<Phenomenon, "status" | "refreshIntervalMinutes" | "indexSmoothing" | "indexColorStops">>)[];
+      items: (PhenomenonDefinition & Partial<Pick<Phenomenon, "status" | "refreshIntervalMinutes" | "indexSmoothing" | "indexColorStops" | "indexLevels">>)[];
     }>(request);
     return send(response, 200, {
       // A published or archived one gets color stops unless the test says otherwise, as the API requires them.
-      items: items.map(({ status, refreshIntervalMinutes, indexSmoothing, indexColorStops, ...definition }) =>
+      items: items.map(({ status, refreshIntervalMinutes, indexSmoothing, indexColorStops, indexLevels, ...definition }) =>
         storePhenomenon(
           definition,
           status,
           refreshIntervalMinutes,
           indexSmoothing,
           indexColorStops === undefined ? (status === undefined || status === "draft" ? null : [0, 10]) : indexColorStops,
+          indexLevels ?? null,
         ),
       ),
     });
@@ -768,7 +771,7 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
         }
         Object.assign(phenomenon, { status: body.status });
       } else {
-        const { name, description, characteristics, weightingFunction, refreshIntervalMinutes, indexSmoothing, indexColorStops, categoryId } = body;
+        const { name, description, characteristics, weightingFunction, refreshIntervalMinutes, indexSmoothing, indexColorStops, indexLevels, categoryId } = body;
         // Omitted keeps the category, null clears it, as in the API.
         const nextCategory = categoryId === undefined ? phenomenon.categoryId : (categoryId ?? undefined);
         if (nextCategory === undefined && phenomenon.status !== "draft") {
@@ -779,6 +782,21 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
         if (nextStops === null && phenomenon.status !== "draft") {
           return send(response, 400, { code: "phenomenon_without_index_color_stops", message: "No color stops.", details: { path: "/indexColorStops" } } satisfies ErrorBody);
         }
+        // Omitted keeps the levels, null clears them; there is one per stop (ADR 0026).
+        const nextLevels = indexLevels === undefined ? phenomenon.indexLevels : indexLevels;
+        if (nextLevels !== null && (nextStops === null || nextLevels.length !== nextStops.length)) {
+          return send(response, 400, { code: "index_levels_mismatch", message: "One level per stop.", details: { path: "/indexLevels" } } satisfies ErrorBody);
+        }
+        for (const [level, { contacts }] of (nextLevels ?? []).entries()) {
+          const contact = contacts.findIndex((candidate) => candidate.channel === "whatsapp" && !candidate.number.startsWith("+"));
+          if (contact !== -1) {
+            return send(response, 400, {
+              code: "whatsapp_number_without_country_code",
+              message: "A WhatsApp number needs its country code.",
+              details: { path: `/indexLevels/${level}/contacts/${contact}/number` },
+            } satisfies ErrorBody);
+          }
+        }
         // As the API does, a change without an index setting keeps the current one; null stops smoothing.
         Object.assign(phenomenon, {
           name,
@@ -788,6 +806,7 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
           refreshIntervalMinutes: refreshIntervalMinutes ?? phenomenon.refreshIntervalMinutes,
           indexSmoothing: indexSmoothing === undefined ? phenomenon.indexSmoothing : indexSmoothing,
           indexColorStops: nextStops,
+          indexLevels: nextLevels,
         });
         if (nextCategory === undefined) {
           delete phenomenon.categoryId;

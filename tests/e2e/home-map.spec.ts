@@ -14,7 +14,7 @@ async function mock<T = unknown>(path: string, body: unknown = {}): Promise<T> {
   return (await response.json()) as T;
 }
 
-async function seed(...items: (Definition & Partial<Pick<Phenomenon, "status" | "indexColorStops">>)[]): Promise<Phenomenon[]> {
+async function seed(...items: (Definition & Partial<Pick<Phenomenon, "status" | "indexColorStops" | "indexLevels">>)[]): Promise<Phenomenon[]> {
   return (await mock<{ items: Phenomenon[] }>("phenomena", { items })).items;
 }
 
@@ -344,5 +344,117 @@ test.describe("going back in time", () => {
     await expect(slider(page)).toBeVisible();
     await expectNoSidewaysScroll(page);
     await page.screenshot({ path: "test-results/screens/home-map-history-phone.png", fullPage: true });
+  });
+});
+
+test.describe("choosing a region", () => {
+  const card = (page: Page) => page.getByTestId("region-card");
+
+  async function click(page: Page, [lng, lat]: readonly [number, number]) {
+    const point = await page.evaluate(([x, y]) => window.__atlasMap!.project([x!, y!]), [lng, lat]);
+    const canvas = (await page.locator(".maplibregl-canvas").boundingBox())!;
+    await page.mouse.click(canvas.x + point.x, canvas.y + point.y);
+  }
+
+  const levels: Phenomenon["indexLevels"] = [
+    { name: "bajo", recommendation: "Mantente informada.", contacts: [] },
+    { name: "medio", recommendation: "Evita caminar sola de noche.", contacts: [] },
+    {
+      name: "alto",
+      recommendation: "Si necesitas ayuda, llama al 911.",
+      contacts: [
+        { label: "Emergencias", channel: "phone", number: "911" },
+        { label: "Línea Mujeres", channel: "whatsapp", number: "+52 33 5164 4440" },
+      ],
+    },
+  ];
+
+  /** Centro is 5 on 30 Nov and 14 now; Oblatos stays at 2.5; Zapopan has no index. */
+  async function withLevels(indexLevels: Phenomenon["indexLevels"] = levels) {
+    const [violence] = await seedCategories("Violence");
+    const [gender] = await seed({ ...definition("Gender violence", violence!.id), status: "published", indexColorStops: [0, 5, 10], indexLevels });
+    const regions = (centro: number) => [
+      { regionId: 1, value: centro },
+      { regionId: 2, value: 2.5 },
+      { regionId: 3, value: null },
+    ];
+    await mock("index-history", {
+      phenomenonId: gender!.id,
+      snapshots: [
+        { computedAt: "2026-11-29T18:00:00Z", regions: regions(0) },
+        { computedAt: "2026-11-30T18:00:00Z", regions: regions(5) },
+        { computedAt: "2026-12-01T14:05:00Z", regions: regions(14) },
+      ],
+    });
+    await computeIndex(gender!.id, regions(14));
+  }
+
+  test("tells its level, whether the risk went up, what to do and whom to call", async ({ page }) => {
+    await withLevels();
+    await page.goto("/");
+    await waitForMap(page);
+
+    await click(page, centres.centro);
+    await expect(card(page).getByRole("heading")).toHaveText("Centro");
+    await expect(card(page)).toContainText("Guadalajara");
+    await expect(card(page).getByTestId("region-trend")).toHaveText("↑The risk went up since 30 Nov 2026");
+    await expect(card(page).getByTestId("region-level")).toHaveText("Current level: alto · 1 Dec 2026");
+    await expect(card(page)).toContainText("Si necesitas ayuda, llama al 911.");
+    await expect(card(page).getByRole("link", { name: /Emergencias/ })).toHaveAttribute("href", "tel:911");
+    await expect(card(page).getByRole("link", { name: /Línea Mujeres/ })).toHaveAttribute("href", "https://wa.me/523351644440");
+    await page.screenshot({ path: "test-results/screens/home-map-region-card.png" });
+
+    await click(page, centres.oblatos);
+    await expect(card(page).getByRole("heading")).toHaveText("Oblatos");
+    await expect(card(page).getByTestId("region-trend")).toHaveText("→The risk has not changed since 30 Nov 2026");
+    await expect(card(page).getByTestId("region-level")).toContainText("Current level: bajo");
+    await expect(card(page).getByRole("link")).toHaveCount(0);
+
+    await click(page, centres.zapopan);
+    await expect(card(page)).toContainText("This region has no index on 1 Dec 2026, so there is no level to show.");
+
+    await page.keyboard.press("Escape");
+    await expect(card(page)).toHaveCount(0);
+  });
+
+  test("going back in time shows the level of that moment against the one before", async ({ page }) => {
+    await withLevels();
+    await page.goto("/");
+    await waitForMap(page);
+    await click(page, centres.centro);
+
+    await page.getByRole("slider", { name: "Moment shown" }).fill("1");
+    await expect(card(page).getByTestId("region-level")).toHaveText("Current level: medio · 30 Nov 2026");
+    await expect(card(page).getByTestId("region-trend")).toHaveText("↑The risk went up since 29 Nov 2026");
+
+    // The first computation has none before it.
+    await page.getByRole("slider", { name: "Moment shown" }).fill("0");
+    await expect(card(page).getByTestId("region-level")).toHaveText("Current level: bajo · 29 Nov 2026");
+    await expect(card(page).getByTestId("region-trend")).toHaveCount(0);
+  });
+
+  test("a phenomenon without levels shows the index and no recommendation", async ({ page }) => {
+    await withLevels(null);
+    await page.goto("/");
+    await waitForMap(page);
+    await click(page, centres.centro);
+    await expect(card(page).getByTestId("region-level")).toHaveText("Index 14 · 1 Dec 2026");
+    await expect(card(page).getByTestId("region-trend")).toContainText("The risk went up");
+    await page.getByRole("button", { name: "Close" }).click();
+    await expect(card(page)).toHaveCount(0);
+  });
+
+  test("on a phone the card fits the screen", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await withLevels();
+    await page.goto("/");
+    await waitForMap(page);
+    await click(page, centres.centro);
+    await expect(card(page)).toBeVisible();
+    const box = (await card(page).boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(390);
+    await expectNoSidewaysScroll(page);
+    await page.screenshot({ path: "test-results/screens/home-map-region-card-phone.png" });
   });
 });

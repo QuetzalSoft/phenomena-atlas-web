@@ -58,6 +58,10 @@ export function failureCopy(error: unknown, fallback: string): string {
       return "Choose a category. A published or archived phenomenon needs one.";
     case "invalid_index_color_stops":
       return "Each colour stop must be greater than the one before, or each smaller.";
+    case "index_levels_mismatch":
+      return "Give every colour stop a level, or clear all of them.";
+    case "whatsapp_number_without_country_code":
+      return "Start every WhatsApp number with + and its country code, such as +52 33 5164 4440.";
     case "phenomenon_without_index_color_stops":
       return "Add a colour scale. A published or archived phenomenon needs one.";
     case "unauthorized":

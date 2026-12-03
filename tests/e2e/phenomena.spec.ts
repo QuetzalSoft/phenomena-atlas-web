@@ -15,7 +15,7 @@ async function mock<T = unknown>(path: string, body: unknown = {}): Promise<T> {
 }
 
 async function seed(
-  ...items: (Definition & Partial<Pick<Phenomenon, "status" | "refreshIntervalMinutes" | "indexSmoothing" | "indexColorStops">>)[]
+  ...items: (Definition & Partial<Pick<Phenomenon, "status" | "refreshIntervalMinutes" | "indexSmoothing" | "indexColorStops" | "indexLevels">>)[]
 ): Promise<Phenomenon[]> {
   return (await mock<{ items: Phenomenon[] }>("phenomena", { items })).items;
 }
@@ -500,4 +500,61 @@ test("the API refusing the colour stops points at them", async ({ page }) => {
   await colours(page).getByLabel("Reddest", { exact: true }).fill("20");
   await saveBar(page).getByRole("button", { name: "Save" }).click();
   await expect(colours(page).getByText("Each colour stop must be greater than the one before, or each smaller.")).toBeVisible();
+});
+
+test("an admin names a level per stop, with a recommendation and contacts to call or write to", async ({ page }) => {
+  const [published] = await seed({ name: "Gender violence", description: "", characteristics: [severity], weightingFunction: perThousand, categoryId: (await seedCategories("Violence"))[0]!.id, status: "published", indexColorStops: [0, 5, 10] });
+  await signIn(page, `/admin/phenomena/${published!.id}`);
+
+  // One level alone is not enough: every stop needs one.
+  await colours(page).getByLabel("Level name, reddest").fill("alto");
+  await saveBar(page).getByRole("button", { name: "Save" }).click();
+  await expect(colours(page).getByText("Name the level of every stop, or leave every level and recommendation empty.")).toBeVisible();
+
+  await colours(page).getByLabel("Level name, greenest").fill("bajo");
+  await colours(page).getByLabel("Level name, stop 2").fill("medio");
+  await colours(page).getByLabel("Recommendation, reddest").fill("Si necesitas ayuda, llama al 911.");
+  const addContact = colours(page).getByRole("button", { name: "Add a phone or WhatsApp contact" });
+  await addContact.nth(2).click();
+  const reddest = colours(page).getByRole("list", { name: "Contacts, reddest" });
+  await reddest.getByLabel("Contact name").fill("Emergencias");
+  await reddest.getByLabel("Number").fill("911");
+  await addContact.nth(2).click();
+  await reddest.getByLabel("Channel").nth(1).selectOption("whatsapp");
+  await reddest.getByLabel("Contact name").nth(1).fill("Línea Mujeres");
+  await reddest.getByLabel("Number").nth(1).fill("33 5164 4440");
+  await expect(colours(page).getByText("Start every WhatsApp number with + and its country code, such as +52 33 5164 4440.")).toBeVisible();
+  await expect(saveBar(page).getByRole("button", { name: "Save" })).toBeDisabled();
+
+  await reddest.getByLabel("Number").nth(1).fill("+52 33 5164 4440");
+  await page.screenshot({ path: "test-results/screens/phenomenon-levels.png", fullPage: true });
+  await saveBar(page).getByRole("button", { name: "Save" }).click();
+  await expect(message(page)).toHaveText("Saved.");
+  expect((await stored(published!.id)).indexLevels).toEqual([
+    { name: "bajo", recommendation: "", contacts: [] },
+    { name: "medio", recommendation: "", contacts: [] },
+    {
+      name: "alto",
+      recommendation: "Si necesitas ayuda, llama al 911.",
+      contacts: [
+        { label: "Emergencias", channel: "phone", number: "911" },
+        { label: "Línea Mujeres", channel: "whatsapp", number: "+52 33 5164 4440" },
+      ],
+    },
+  ]);
+
+  // After a reload the levels and contacts are there to edit.
+  await page.reload();
+  await expect(colours(page).getByLabel("Level name, stop 2")).toHaveValue("medio");
+  await expect(colours(page).getByRole("list", { name: "Contacts, reddest" }).getByTestId("level-contact")).toHaveCount(2);
+});
+
+test("the API refusing a WhatsApp number points at the levels", async ({ page }) => {
+  const [published] = await seed({ name: "Gender violence", description: "", characteristics: [severity], weightingFunction: perThousand, categoryId: (await seedCategories("Violence"))[0]!.id, status: "published", indexColorStops: [0, 10] });
+  await signIn(page, `/admin/phenomena/${published!.id}`);
+  await mock("phenomenon-failure", { status: 400, code: "whatsapp_number_without_country_code", details: { path: "/indexLevels/1/contacts/0/number" } } satisfies PhenomenonFailure);
+  await colours(page).getByLabel("Level name, greenest").fill("bajo");
+  await colours(page).getByLabel("Level name, reddest").fill("alto");
+  await saveBar(page).getByRole("button", { name: "Save" }).click();
+  await expect(colours(page).getByText("Start every WhatsApp number with + and its country code, such as +52 33 5164 4440.")).toBeVisible();
 });
