@@ -15,7 +15,7 @@ import { ColorStopsField } from "./color-stops-field";
 import { type CharacteristicItem, CharacteristicsEditor } from "./characteristics-editor";
 import { findIssues } from "./definition-issues";
 import { NumberField } from "./number-field";
-import { type StopItem, stopItemsOf, stopsOf } from "./index-color-stops";
+import { levelsOf, type StopItem, stopItemsOf, stopsOf } from "./index-color-stops";
 import { halfLifeIssue, indexSmoothingOf, restValueIssue, type SmoothingDraft, smoothingOf, smoothingText } from "./index-smoothing";
 import { failureCopy, statusInfo } from "./phenomenon-copy";
 import { amountOf, type IntervalAmount, intervalText, type IntervalUnit, intervalUnits, minutesOf } from "./refresh-interval";
@@ -32,8 +32,10 @@ type Change = Omit<PhenomenonChange, "baseRevision"> & {
   refreshIntervalMinutes: number;
   indexSmoothing: IndexSmoothing | null;
   indexColorStops: number[] | null;
+  indexLevels: IndexLevel[] | null;
   categoryId: number | null;
 };
+type IndexLevel = components["schemas"]["IndexLevel"];
 type IndexSmoothing = components["schemas"]["IndexSmoothing"];
 type Category = components["schemas"]["Category"];
 
@@ -66,7 +68,7 @@ function draftOf(phenomenon: Phenomenon): Draft {
     weightingFunction: phenomenon.weightingFunction,
     refreshInterval: amountOf(phenomenon.refreshIntervalMinutes),
     smoothing: smoothingOf(phenomenon.indexSmoothing),
-    colorStops: stopItemsOf(phenomenon.indexColorStops),
+    colorStops: stopItemsOf(phenomenon.indexColorStops, phenomenon.indexLevels),
   };
 }
 
@@ -85,6 +87,7 @@ function changeOf(draft: Draft): Change {
     refreshIntervalMinutes: minutesOf(draft.refreshInterval),
     indexSmoothing: indexSmoothingOf(draft.smoothing),
     indexColorStops: stopsOf(draft.colorStops),
+    indexLevels: levelsOf(draft.colorStops),
   };
 }
 
@@ -98,6 +101,7 @@ function changeOfSaved(phenomenon: Phenomenon): Change {
     refreshIntervalMinutes: phenomenon.refreshIntervalMinutes,
     indexSmoothing: phenomenon.indexSmoothing,
     indexColorStops: phenomenon.indexColorStops,
+    indexLevels: phenomenon.indexLevels,
   };
 }
 
@@ -130,6 +134,7 @@ export function PhenomenonEditor({ initial, categories: initialCategories }: { i
   const halfLifeIssueText = issues.get("/indexSmoothing/halfLifeMinutes");
   const restIssue = issues.get("/indexSmoothing/restValue");
   const stopsIssue = issues.get("/indexColorStops") ?? (problemPath === "/indexColorStops" ? message?.text : undefined);
+  const levelsIssue = issues.get("/indexLevels") ?? (problemPath?.startsWith("/indexLevels") ? message?.text : undefined);
 
   const change = (patch: Partial<Draft>) => {
     setDraft((current) => ({ ...current, ...patch }));
@@ -386,12 +391,14 @@ export function PhenomenonEditor({ initial, categories: initialCategories }: { i
             <h2 id="colours-title" className={styles.cardTitle}>Map colours</h2>
             <p className={styles.muted}>
               Where the map turns from green to red, as index values. The first stop is the greenest and the last the reddest, so a region is red because its
-              index is worrying, not because it is the highest. Regions with no index are greyed out. Needed to publish.
+              index is worrying, not because it is the highest. Regions with no index are greyed out. Needed to publish. Each stop can also name a level and say
+              what to do, which the map shows when a region is selected.
             </p>
           </div>
           <ColorStopsField
             items={draft.colorStops}
             issue={stopsIssue}
+            levelsIssue={levelsIssue}
             canClear={saved.status === "draft"}
             disabled={busy}
             onChange={(colorStops) => change({ colorStops })}

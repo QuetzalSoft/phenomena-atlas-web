@@ -16,6 +16,7 @@ import { fillColorExpression, formatIndex, indexColor, noIndexColor } from "./co
 import { IndexHistory } from "./index-history";
 import { IndexLegend } from "./index-legend";
 import { addNoIndexHatch, noIndexHatch } from "./no-index-hatch";
+import { RegionCard } from "./region-card";
 import styles from "./index-map.module.css";
 
 type Phenomenon = components["schemas"]["Phenomenon"];
@@ -117,6 +118,12 @@ export function IndexMap() {
     placeholderData: keepPreviousData,
   });
   const position = pastShown ? past.indexOf(pastShown) : past.length;
+  // The computation before the one shown, to tell whether a region's risk went up or down.
+  const before = past[position - 1];
+  const previous = useQuery({
+    ...snapshotQuery(phenomenon?.id ?? 0, before?.snapshotId ?? 0),
+    enabled: phenomenon !== undefined && before !== undefined,
+  });
 
   // A moment that is gone, thinned or from before the phenomenon's last change, is now.
   const gone = selection.at !== null && ((history.isSuccess && !pastShown) || snapshot.isError);
@@ -183,6 +190,7 @@ export function IndexMap() {
         index={pastShown ? (snapshot.data ?? index.data) : index.data}
         indexState={index.isError ? "failed" : index.isPending ? "loading" : "ready"}
         past={pastShown !== undefined}
+        previous={before ? previous.data : undefined}
       />
       {phenomenon && history.data && past.length > 0 && (
         <IndexHistory past={past} nowComputedAt={index.data?.computedAt} since={history.data.since} position={position} onPosition={showPosition} />
@@ -241,10 +249,14 @@ interface IndexMapViewProps {
   indexState: "loading" | "failed" | "ready";
   /** Whether `index` is a past computation rather than the current one. */
   past: boolean;
+  /** The computation before `index`, if there is one and it has loaded. */
+  previous: PhenomenonIndex | undefined;
 }
 
-function IndexMapView({ partition, municipalities, phenomenon, index, indexState, past }: IndexMapViewProps) {
+function IndexMapView({ partition, municipalities, phenomenon, index, indexState, past, previous }: IndexMapViewProps) {
   const [hover, setHover] = useState<Hover>();
+  const [selectedId, setSelectedId] = useState<number>();
+  const closeCard = useCallback(() => setSelectedId(undefined), []);
   const stops = phenomenon?.indexColorStops ?? null;
 
   // Regions are matched by id: right after a partition change the index may still be on the
@@ -287,6 +299,16 @@ function IndexMapView({ partition, municipalities, phenomenon, index, indexState
     const regionId = event.features?.[0]?.properties?.id as number | undefined;
     setHover(regionId === undefined ? undefined : { regionId, longitude: event.lngLat.lng, latitude: event.lngLat.lat });
   };
+  // A click on a region opens its card; a click beside the regions closes it.
+  const select = (event: MapLayerMouseEvent) => {
+    track(event);
+    setSelectedId(event.features?.[0]?.properties?.id as number | undefined);
+  };
+  const selected = selectedId === undefined ? undefined : data.features.find((feature) => feature.properties?.id === selectedId)?.properties;
+  const previousValue = useMemo(
+    () => (previous && selectedId !== undefined ? (previous.regions.find((region) => region.regionId === selectedId)?.value ?? null) : undefined),
+    [previous, selectedId],
+  );
 
   return (
     <div className={styles.mapFrame} data-testid="index-map">
@@ -299,7 +321,7 @@ function IndexMapView({ partition, municipalities, phenomenon, index, indexState
         cursor={hover ? "pointer" : "grab"}
         onLoad={(event) => addNoIndexHatch(event.target)}
         onMouseMove={track}
-        onClick={track}
+        onClick={select}
         onMouseLeave={() => setHover(undefined)}
       >
         <NavigationControl position="top-right" showCompass={false} />
@@ -312,6 +334,12 @@ function IndexMapView({ partition, municipalities, phenomenon, index, indexState
           <Layer id="index-no-index" type="fill" filter={hasNoIndex} paint={{ "fill-pattern": noIndexHatch, "fill-opacity": 0.85 }} />
           <Layer id="index-outline" type="line" paint={{ "line-color": "#ffffff", "line-width": 1, "line-opacity": 0.9 }} />
           <Layer
+            id="index-selected"
+            type="line"
+            filter={["==", ["get", "id"], selectedId ?? -1]}
+            paint={{ "line-color": "#16191f", "line-width": 3.5 }}
+          />
+          <Layer
             id="index-hovered"
             type="line"
             filter={["==", ["get", "id"], hover?.regionId ?? -1]}
@@ -323,7 +351,7 @@ function IndexMapView({ partition, municipalities, phenomenon, index, indexState
             <Layer id="index-municipalities-border" type="line" paint={{ "line-color": "#16191f", "line-width": 1.6, "line-opacity": 0.6 }} />
           </Source>
         )}
-        {hover && hovered && (
+        {hover && hovered && hover.regionId !== selectedId && (
           <Popup longitude={hover.longitude} latitude={hover.latitude} closeButton={false} closeOnClick={false} offset={12} maxWidth="240px">
             <div className={styles.tooltip} data-testid="region-tooltip">
               <strong>{hovered.name as string}</strong>
@@ -343,7 +371,21 @@ function IndexMapView({ partition, municipalities, phenomenon, index, indexState
           </Popup>
         )}
       </AtlasMapLazy>
-      {phenomenon && <IndexLegend name={phenomenon.name} stops={stops} computedAt={index?.computedAt} past={past} note={note} />}
+      {/* The left column: the chosen region's card on top, the legend at the bottom. */}
+      <div className={styles.mapSide}>
+        {phenomenon && selected && (
+          <RegionCard
+            name={selected.name as string}
+            municipality={selected.municipality as string}
+            phenomenon={phenomenon}
+            value={selected.value as number | null}
+            computedAt={index?.computedAt}
+            previous={previous && previousValue !== undefined ? { value: previousValue, computedAt: previous.computedAt } : undefined}
+            onClose={closeCard}
+          />
+        )}
+        {phenomenon && <IndexLegend name={phenomenon.name} stops={stops} computedAt={index?.computedAt} past={past} note={note} />}
+      </div>
     </div>
   );
 }

@@ -4,10 +4,12 @@ import {
   fillColorExpression,
   formatIndex,
   indexColor,
+  levelIndex,
   noIndexColor,
   rampAnchors,
   rampColor,
   rampPosition,
+  riskTrend,
   stopColors,
 } from "./color-scale";
 
@@ -123,5 +125,37 @@ describe("index values to read", () => {
     expect(formatIndex(12.345)).toBe("12.3");
     expect(formatIndex(1250.4)).toBe("1,250");
     expect(formatIndex(3_400_000)).toBe("3.4M");
+  });
+});
+
+describe("levelIndex", () => {
+  it("is the last stop reached, and the first level before the second stop", () => {
+    const stops = [0, 10, 20];
+    expect(levelIndex(stops, -5)).toBe(0);
+    expect(levelIndex(stops, 9.9)).toBe(0);
+    expect(levelIndex(stops, 10)).toBe(1);
+    expect(levelIndex(stops, 19)).toBe(1);
+    expect(levelIndex(stops, 20)).toBe(2);
+    expect(levelIndex(stops, 500)).toBe(2);
+  });
+
+  it("reads decreasing stops from the green end", () => {
+    const stops = [1, 0.5, 0.1];
+    expect(levelIndex(stops, 0.9)).toBe(0);
+    expect(levelIndex(stops, 0.5)).toBe(1);
+    expect(levelIndex(stops, 0.05)).toBe(2);
+  });
+});
+
+describe("riskTrend", () => {
+  it("calls a move towards the red end a rise", () => {
+    expect(riskTrend([0, 10], 3, 5)).toBe("up");
+    expect(riskTrend([0, 10], 5, 3)).toBe("down");
+    expect(riskTrend([0, 10], 4, 4)).toBe("same");
+  });
+
+  it("turns around with decreasing stops", () => {
+    expect(riskTrend([10, 0], 3, 5)).toBe("down");
+    expect(riskTrend([10, 0], 5, 3)).toBe("up");
   });
 });

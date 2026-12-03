@@ -878,3 +878,72 @@ textarea.input {
   text-decoration: none;
   cursor: default;
 }
+
+/* Index levels, one per color stop (ADR 0026) */
+
+.stopItem {
+  display: grid;
+  gap: 6px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.stopItem:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.stopLevel {
+  display: grid;
+  grid-template-columns: minmax(0, 160px) minmax(0, 1fr);
+  gap: 10px;
+  margin-left: 28px;
+}
+
+.stopLevel textarea {
+  resize: vertical;
+  min-height: 38px;
+}
+
+@media (max-width: 560px) {
+  .stopLevel {
+    grid-template-columns: minmax(0, 1fr);
+    margin-left: 0;
+  }
+}
+
+.levelContacts {
+  display: grid;
+  gap: 6px;
+  margin-left: 28px;
+}
+
+.contactList {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.contactRow {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr) minmax(0, 170px) 30px;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 560px) {
+  .levelContacts {
+    margin-left: 0;
+  }
+
+  .contactRow {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 30px;
+  }
+
+  .contactRow > input:first-of-type {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+}

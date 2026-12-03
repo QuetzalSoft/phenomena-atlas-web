@@ -160,3 +160,27 @@ export function formatIndex(value: number): string {
   }
   return new Intl.NumberFormat("en", magnitude >= 1000 ? { maximumFractionDigits: 0 } : { maximumSignificantDigits: 3 }).format(value);
 }
+
+/**
+ * Which level a value is at: the last stop it reached in the direction the stops run, and the
+ * first level before the second stop. See ADR 0026 in the system repository.
+ */
+export function levelIndex(stops: readonly number[], value: number): number {
+  const increasing = (stops[stops.length - 1] as number) > (stops[0] as number);
+  let reached = 0;
+  for (let index = 1; index < stops.length; index += 1) {
+    if (increasing ? value >= (stops[index] as number) : value <= (stops[index] as number)) {
+      reached = index;
+    }
+  }
+  return reached;
+}
+
+export type Trend = "up" | "down" | "same";
+
+/** Whether the risk went up or down from `previous` to `value`: towards the red end of the stops is up. */
+export function riskTrend(stops: readonly number[], previous: number, value: number): Trend {
+  const increasing = (stops[stops.length - 1] as number) > (stops[0] as number);
+  const change = increasing ? value - previous : previous - value;
+  return change > 0 ? "up" : change < 0 ? "down" : "same";
+}

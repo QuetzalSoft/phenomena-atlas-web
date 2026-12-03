@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { indexColorStopsIssue, newScale, reversed, stopItemsOf, stopsOf, withStopAdded } from "./index-color-stops";
+import { indexColorStopsIssue, indexLevelsIssue, levelsOf, newScale, reversed, stopItemsOf, stopsOf, withStopAdded } from "./index-color-stops";
 
 const values = (items: { value: number | undefined }[]) => items.map((item) => item.value);
 
@@ -32,5 +32,36 @@ describe("index color stops in the editor", () => {
     expect(indexColorStopsIssue([0, Number.NaN], "draft")).toMatch(/number/);
     expect(indexColorStopsIssue([0, 10, 5], "draft")).toMatch(/greater/);
     expect(indexColorStopsIssue([10, 0], "published")).toBeUndefined();
+  });
+});
+
+describe("index levels", () => {
+  const level = (name: string, contacts: { label: string; channel: "phone" | "whatsapp"; number: string }[] = []) => ({ name, recommendation: "", contacts });
+
+  it("are none while no stop has a level, a recommendation or a contact", () => {
+    expect(levelsOf(stopItemsOf([0, 10]))).toBeNull();
+  });
+
+  it("round-trip through the stops, trimmed", () => {
+    const items = stopItemsOf([0, 10], [level("bajo"), level("alto", [{ label: "Emergencias", channel: "phone", number: "911" }])]);
+    items[0]!.recommendation = "  Stay informed.  ";
+    items[1]!.contacts[0]!.label = " Emergencias ";
+    expect(levelsOf(items)).toEqual([
+      { name: "bajo", recommendation: "Stay informed.", contacts: [] },
+      { name: "alto", recommendation: "", contacts: [{ label: "Emergencias", channel: "phone", number: "911" }] },
+    ]);
+  });
+
+  it("need a name on every stop once one has a level", () => {
+    expect(indexLevelsIssue([level("bajo"), level("")])).toMatch(/Name the level of every stop/);
+    expect(indexLevelsIssue(null)).toBeUndefined();
+  });
+
+  it("take phone numbers as written, and WhatsApp numbers with their country code", () => {
+    expect(indexLevelsIssue([level("bajo", [{ label: "SIAPA", channel: "phone", number: "073" }]), level("alto")])).toBeUndefined();
+    expect(indexLevelsIssue([level("bajo", [{ label: "SIAPA", channel: "whatsapp", number: "33 5164 4440" }]), level("alto")])).toMatch(/country code/);
+    expect(indexLevelsIssue([level("bajo", [{ label: "SIAPA", channel: "whatsapp", number: "+52 33 5164 4440" }]), level("alto")])).toBeUndefined();
+    expect(indexLevelsIssue([level("bajo", [{ label: "SIAPA", channel: "phone", number: "33-5164" }]), level("alto")])).toMatch(/digits and spaces/);
+    expect(indexLevelsIssue([level("bajo", [{ label: "", channel: "phone", number: "911" }]), level("alto")])).toMatch(/name and a number/);
   });
 });
