@@ -76,6 +76,10 @@ test.describe("a signed-in person", () => {
     await page.reload();
     await expect(page.getByRole("link", { name: "Estado del sistema" })).toBeVisible();
     await expect(page.getByTestId("language-select")).toHaveValue("es");
+    // The page put the account's language back in the cookie, for after they sign out.
+    await expect
+      .poll(async () => (await page.context().cookies()).find((cookie) => cookie.name === "NEXT_LOCALE")?.value)
+      .toBe("es");
   });
 
   test("keeps the language and says so when the account cannot be updated", async ({ page }) => {
