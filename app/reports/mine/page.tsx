@@ -1,20 +1,25 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import ui from "@/components/ui.module.css";
 import { SignedInGate } from "@/features/account/signed-in-gate";
 import { MyReports } from "@/features/incident-report/my-reports";
 import { getViewer } from "@/lib/api/server";
 
-export const metadata: Metadata = { title: "My reports" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("IncidentReport");
+  return { title: t("metaMine") };
+}
 
 // The list depends on who is asking.
 export const dynamic = "force-dynamic";
 
-export default function MyReportsPage() {
+export default async function MyReportsPage() {
+  const t = await getTranslations("IncidentReport");
   return (
     <main className={ui.page}>
-      <p className={ui.eyebrow}>Incident reports</p>
-      <h1 className={ui.title}>My reports</h1>
-      <p className={ui.lead}>The reports you filed. Only you can see this list; analysts read reports without the name of who filed them.</p>
+      <p className={ui.eyebrow}>{t("eyebrow")}</p>
+      <h1 className={ui.title}>{t("mineTitle")}</h1>
+      <p className={ui.lead}>{t("mineLead")}</p>
       <SignedInGate path="/reports/mine" what="seeYourReports">
         <Reports />
       </SignedInGate>

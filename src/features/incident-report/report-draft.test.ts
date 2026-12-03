@@ -1,5 +1,6 @@
 import type { components } from "@quetzalsoft/phenomena-atlas-contract";
 import { describe, expect, it } from "vitest";
+import { reportT } from "@/i18n/test-translator";
 import { bodyOf, displayValue, findIssues, type ReportDraft, today } from "./report-draft";
 
 type Characteristic = components["schemas"]["Characteristic"];
@@ -37,7 +38,7 @@ describe("today", () => {
 });
 
 describe("findIssues", () => {
-  const issuesOf = (overrides: Partial<ReportDraft>) => Object.fromEntries(findIssues(draft(overrides), characteristics, "2026-11-16"));
+  const issuesOf = (overrides: Partial<ReportDraft>) => Object.fromEntries(findIssues(draft(overrides), characteristics, reportT, "2026-11-16"));
 
   it("finds nothing in a complete draft, and never asks for a retired characteristic", () => {
     expect(issuesOf({})).toEqual({});
@@ -86,9 +87,9 @@ describe("bodyOf", () => {
 
 describe("displayValue", () => {
   it("shows labels, yes or no, and units", () => {
-    expect(displayValue(severity, "high")).toBe("High");
-    expect(displayValue(weapon, true)).toBe("Yes");
-    expect(displayValue(victims, 3)).toBe("3 people");
-    expect(displayValue(undefined, "raw")).toBe("raw");
+    expect(displayValue(severity, "high", reportT)).toBe("High");
+    expect(displayValue(weapon, true, reportT)).toBe("Yes");
+    expect(displayValue(victims, 3, reportT)).toBe("3 people");
+    expect(displayValue(undefined, "raw", reportT)).toBe("raw");
   });
 });

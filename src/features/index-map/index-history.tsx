@@ -1,10 +1,9 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
+import { dateLocale } from "@/i18n/locales";
 import styles from "./index-map.module.css";
-
-/** Formatted as "1 Dec 2026, 14:05" in the reader's time zone. */
-const momentFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" });
 
 /** How long the player stays on each computation. */
 export const playStepMs = 800;
@@ -26,6 +25,10 @@ interface IndexHistoryProps {
  * can play the steps in order, and stops at now.
  */
 export function IndexHistory({ past, nowComputedAt, since, position, onPosition }: IndexHistoryProps) {
+  const t = useTranslations("Map");
+  const locale = useLocale();
+  // Formatted as "1 Dec 2026, 14:05" in the reader's time zone.
+  const momentFormat = new Intl.DateTimeFormat(dateLocale(locale), { dateStyle: "medium", timeStyle: "short" });
   const [playRequested, setPlaying] = useState(false);
   const last = past.length;
   const atNow = position >= last;
@@ -58,15 +61,15 @@ export function IndexHistory({ past, nowComputedAt, since, position, onPosition 
   };
 
   const computedAt = atNow ? nowComputedAt : past[position]?.computedAt;
-  const moment = computedAt ? momentFormat.format(new Date(computedAt)) : "Not computed yet";
+  const moment = computedAt ? momentFormat.format(new Date(computedAt)) : t("notComputedYet");
 
   return (
-    <section className={styles.history} aria-label="Index history" data-testid="index-history">
+    <section className={styles.history} aria-label={t("historyLabel")} data-testid="index-history">
       <button
         type="button"
         className={styles.playButton}
         onClick={play}
-        aria-label={playing ? "Pause" : "Play the history"}
+        aria-label={playing ? t("pause") : t("play")}
         data-playing={playing || undefined}
       >
         {playing ? (
@@ -82,7 +85,7 @@ export function IndexHistory({ past, nowComputedAt, since, position, onPosition 
       </button>
       <div className={styles.historyTrack}>
         <p className={styles.historyMoment} data-testid="index-history-moment">
-          {atNow ? <span className={styles.historyNowBadge}>Now</span> : <span className={styles.historyPastBadge}>Past</span>}
+          {atNow ? <span className={styles.historyNowBadge}>{t("now")}</span> : <span className={styles.historyPastBadge}>{t("past")}</span>}
           <span>{moment}</span>
         </p>
         <input
@@ -96,12 +99,12 @@ export function IndexHistory({ past, nowComputedAt, since, position, onPosition 
             setPlaying(false);
             onPosition(Number(event.target.value));
           }}
-          aria-label="Moment shown"
-          aria-valuetext={atNow ? `Now, ${moment}` : moment}
+          aria-label={t("momentShown")}
+          aria-valuetext={atNow ? t("nowValue", { moment }) : moment}
         />
         <div className={styles.historyEnds} aria-hidden="true">
-          <span>Since {momentFormat.format(new Date(since))}</span>
-          <span>Now</span>
+          <span>{t("since", { date: momentFormat.format(new Date(since)) })}</span>
+          <span>{t("now")}</span>
         </div>
       </div>
       <button
@@ -113,7 +116,7 @@ export function IndexHistory({ past, nowComputedAt, since, position, onPosition 
           onPosition(last);
         }}
       >
-        Back to now
+        {t("backToNow")}
       </button>
     </section>
   );

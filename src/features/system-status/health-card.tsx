@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import type { HealthCheck } from "./check-health";
 import { CheckedAt } from "./checked-at";
@@ -5,13 +6,6 @@ import ui from "@/components/ui.module.css";
 import styles from "./system-status.module.css";
 
 type Status = "pending" | HealthCheck["outcome"];
-
-const statusLabel: Record<Status, string> = {
-  pending: "Checking",
-  ok: "Operational",
-  failed: "Error",
-  unreachable: "Unreachable",
-};
 
 interface HealthCardProps {
   title: string;
@@ -22,7 +16,14 @@ interface HealthCardProps {
 }
 
 export function HealthCard({ title, description, check, action, testId }: HealthCardProps) {
+  const t = useTranslations("SystemStatus");
   const status: Status = check?.outcome ?? "pending";
+  const statusLabel: Record<Status, string> = {
+    pending: t("checking"),
+    ok: t("operational"),
+    failed: t("error"),
+    unreachable: t("unreachable"),
+  };
 
   return (
     <section className={ui.card} aria-labelledby={`${testId}-title`} data-testid={testId}>
@@ -37,22 +38,22 @@ export function HealthCard({ title, description, check, action, testId }: Health
 
       <dl className={styles.facts}>
         <div>
-          <dt>Target</dt>
-          <dd className={styles.mono}>{check ? (check.target ?? "Not configured") : "-"}</dd>
+          <dt>{t("target")}</dt>
+          <dd className={styles.mono}>{check ? (check.target ?? t("notConfigured")) : "-"}</dd>
         </div>
         <div>
-          <dt>Latency</dt>
+          <dt>{t("latency")}</dt>
           <dd>{check && "latencyMs" in check ? `${check.latencyMs} ms` : "-"}</dd>
         </div>
         <div>
-          <dt>Checked at</dt>
+          <dt>{t("checkedAt")}</dt>
           <dd>{check ? <CheckedAt iso={check.checkedAt} /> : "-"}</dd>
         </div>
       </dl>
 
       {check && check.outcome !== "ok" && (
         <p className={styles.problem} role="status">
-          {problemCopy(check)}
+          {problemCopy(check, t)}
         </p>
       )}
 
@@ -61,19 +62,14 @@ export function HealthCard({ title, description, check, action, testId }: Health
   );
 }
 
-function problemCopy(check: Exclude<HealthCheck, { outcome: "ok" }>): ReactNode {
+function problemCopy(check: Exclude<HealthCheck, { outcome: "ok" }>, t: ReturnType<typeof useTranslations<"SystemStatus">>): ReactNode {
   if (check.outcome === "unreachable") {
-    return "The API did not answer. Check that it is running and that the target address is right.";
+    return t("unreachableProblem");
   }
-  return (
-    <>
-      The API answered with HTTP {check.httpStatus}
-      {check.code && (
-        <>
-          {" "}and error code <code>{check.code}</code>
-        </>
-      )}
-      .
-    </>
-  );
+  return t.rich("answered", {
+    status: check.httpStatus,
+    hasCode: String(!!check.code),
+    errorCode: check.code ?? "",
+    code: (chunks) => <code>{chunks}</code>,
+  });
 }

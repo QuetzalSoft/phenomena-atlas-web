@@ -43,3 +43,9 @@ export function localeFromAcceptLanguage(header: string | null | undefined): Loc
     .map((entry) => localeOf(entry.tag))
     .find((locale) => locale !== undefined);
 }
+
+/**
+ * The locale to format dates and times in. English dates read day first, as Spanish ones do,
+ * so that the same moment reads alike in both: "1 Dec 2026".
+ */
+export const dateLocale = (locale: string): string => (locale === "en" ? "en-GB" : locale);

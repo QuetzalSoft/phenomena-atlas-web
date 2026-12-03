@@ -1,3 +1,4 @@
+import type { ReportT } from "@/i18n/definition-translator";
 import type { components } from "@quetzalsoft/phenomena-atlas-contract";
 
 type Characteristic = components["schemas"]["Characteristic"];
@@ -41,38 +42,38 @@ function isGiven(value: ValueDraft): boolean {
  * What stops the draft from being filed, as messages keyed by the JSON Pointer the API uses
  * for the same problem, so one map serves both. A convenience: the API checks it all again.
  */
-export function findIssues(draft: ReportDraft, characteristics: readonly Characteristic[], now = today()): Map<string, string> {
+export function findIssues(draft: ReportDraft, characteristics: readonly Characteristic[], t: ReportT, now = today()): Map<string, string> {
   const issues = new Map<string, string>();
   if (draft.regionId === undefined) {
-    issues.set("/regionId", "Choose the region where it happened.");
+    issues.set("/regionId", t("issue.chooseRegion"));
   }
   if (draft.occurredOn === "") {
-    issues.set("/occurredOn", "Enter the day it happened.");
+    issues.set("/occurredOn", t("issue.enterDay"));
   } else if (draft.occurredOn > now) {
-    issues.set("/occurredOn", "The day cannot be after today.");
+    issues.set("/occurredOn", t("issue.notAfterToday"));
   }
   for (const characteristic of activeCharacteristics(characteristics)) {
     const path = `/values/${characteristic.key}`;
     const value = draft.values[characteristic.key];
     if (!isGiven(value)) {
       if (typeof value === "number") {
-        issues.set(path, "Enter a number.");
+        issues.set(path, t("issue.enterNumber"));
       } else if (characteristic.required) {
-        issues.set(path, characteristic.type === "boolean" || characteristic.type === "choice" ? "Choose an answer." : "This one is required.");
+        issues.set(path, characteristic.type === "boolean" || characteristic.type === "choice" ? t("issue.chooseAnswer") : t("issue.required"));
       }
       continue;
     }
     if (characteristic.type === "number" && typeof value === "number") {
       if (characteristic.integer && !Number.isInteger(value)) {
-        issues.set(path, "Enter a whole number.");
+        issues.set(path, t("issue.wholeNumber"));
       } else if (characteristic.minimum !== undefined && value < characteristic.minimum) {
-        issues.set(path, `Enter ${characteristic.minimum} or more.`);
+        issues.set(path, t("issue.min", { min: characteristic.minimum }));
       } else if (characteristic.maximum !== undefined && value > characteristic.maximum) {
-        issues.set(path, `Enter ${characteristic.maximum} or less.`);
+        issues.set(path, t("issue.max", { max: characteristic.maximum }));
       }
     }
     if (characteristic.type === "text" && typeof value === "string" && value.trim() === "") {
-      issues.set(path, characteristic.required ? "This one is required." : "Leave it empty or write something.");
+      issues.set(path, characteristic.required ? t("issue.required") : t("issue.emptyOrWrite"));
     }
   }
   return issues;
@@ -97,9 +98,9 @@ export function bodyOf(draft: ReportDraft, characteristics: readonly Characteris
 }
 
 /** A stored value as people read it: the option's label, Yes or No, or the number with its unit. */
-export function displayValue(characteristic: Characteristic | undefined, value: number | boolean | string): string {
+export function displayValue(characteristic: Characteristic | undefined, value: number | boolean | string, t: ReportT): string {
   if (typeof value === "boolean") {
-    return value ? "Yes" : "No";
+    return value ? t("yes") : t("no");
   }
   if (characteristic?.type === "choice") {
     return characteristic.options.find((option) => option.key === value)?.label ?? String(value);

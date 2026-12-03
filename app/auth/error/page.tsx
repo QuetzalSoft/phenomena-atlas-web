@@ -1,19 +1,22 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import ui from "@/components/ui.module.css";
 import { SignInLink } from "@/features/account/sign-in-link";
 
-export const metadata: Metadata = { title: "Sign-in failed" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("AuthError");
+  return { title: t("metaTitle") };
+}
 
-export default function SignInErrorPage() {
+export default async function SignInErrorPage() {
+  const t = await getTranslations("AuthError");
   return (
     <main className={ui.page}>
       <p className={ui.eyebrow}>Phenomena Atlas</p>
-      <h1 className={ui.title}>Sign-in did not complete</h1>
+      <h1 className={ui.title}>{t("title")}</h1>
+      <p className={ui.lead}>{t("lead")}</p>
       <p className={ui.lead}>
-        The identity provider could not confirm who you are, or the sign-in took too long. Try again.
-      </p>
-      <p className={ui.lead}>
-        <SignInLink label="Try again" returnTo="/" />
+        <SignInLink label={t("tryAgain")} returnTo="/" />
       </p>
     </main>
   );

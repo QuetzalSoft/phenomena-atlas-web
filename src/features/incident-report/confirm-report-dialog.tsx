@@ -1,6 +1,7 @@
 "use client";
 
 import type { components } from "@quetzalsoft/phenomena-atlas-contract";
+import { useTranslations } from "next-intl";
 import { useEffect, useRef } from "react";
 import form from "@/components/form.module.css";
 import ui from "@/components/ui.module.css";
@@ -26,6 +27,7 @@ interface ConfirmReportDialogProps {
  * form, unless the report is already being filed.
  */
 export function ConfirmReportDialog({ report, characteristics, filing, onConfirm, onCancel }: ConfirmReportDialogProps) {
+  const t = useTranslations("IncidentReport");
   const dialog = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -60,17 +62,17 @@ export function ConfirmReportDialog({ report, characteristics, filing, onConfirm
       {report && (
         <div className={styles.dialogBody}>
           <h2 id="confirm-report-title" className={styles.cardTitle}>
-            Confirm your report
+            {t("confirmTitle")}
           </h2>
           <ResponsibleUseNotice id="confirm-report-notice" />
-          <p className={styles.muted}>This is how your report will be filed. Once filed, it cannot be edited or withdrawn.</p>
+          <p className={styles.muted}>{t("confirmHint")}</p>
           <ReportCard report={report} characteristics={characteristics} as="div" />
           <div className={styles.dialogActions}>
             <button type="button" className={ui.button} onClick={onCancel} disabled={filing}>
-              Go back and edit
+              {t("goBack")}
             </button>
             <button type="button" className={`${ui.button} ${form.primary}`} onClick={onConfirm} disabled={filing} autoFocus>
-              {filing ? "Filing..." : "Confirm and file"}
+              {filing ? t("filing") : t("confirmAndFile")}
             </button>
           </div>
         </div>

@@ -1,42 +1,33 @@
+import type messages from "@/i18n/messages/en.json";
 import { RequestFailed } from "@/lib/api/request";
 
-/** What to tell the person when the API refuses a report, by error code. */
-export function failureCopy(error: unknown, fallback: string): string {
+export type IncidentFailureKey = keyof typeof messages.IncidentFailure;
+
+const byCode: Record<string, IncidentFailureKey> = {
+  phenomenon_not_found: "phenomenonGone",
+  phenomenon_not_accepting_reports: "notAccepting",
+  region_not_found: "regionGone",
+  occurred_in_future: "inFuture",
+  missing_characteristic_value: "missingValue",
+  unknown_characteristic: "definitionChanged",
+  characteristic_retired: "definitionChanged",
+  unknown_choice_option: "definitionChanged",
+  choice_option_retired: "definitionChanged",
+  invalid_characteristic_value: "invalidValue",
+  number_out_of_range: "numberOutOfRange",
+  text_too_long: "textTooLong",
+  invalid_request: "invalidRequest",
+  unauthorized: "sessionExpired",
+  invalid_cursor: "invalidCursor",
+};
+
+/** Which message tells the person why the API refused a report, by error code. */
+export function failureKey(error: unknown, fallback: IncidentFailureKey): IncidentFailureKey {
   if (!(error instanceof RequestFailed)) {
     return fallback;
   }
   if (error.status === undefined) {
-    return "The API did not answer. Check your connection and try again.";
+    return "unreachable";
   }
-  switch (error.code) {
-    case "phenomenon_not_found":
-      return "This phenomenon no longer accepts reports. Choose another one.";
-    case "phenomenon_not_accepting_reports":
-      return "This phenomenon is not published, so it accepts no reports.";
-    case "region_not_found":
-      return "That region is no longer part of the map. Choose the region again.";
-    case "occurred_in_future":
-      return "The day cannot be after today.";
-    case "missing_characteristic_value":
-      return "A required answer is missing.";
-    case "unknown_characteristic":
-    case "characteristic_retired":
-    case "unknown_choice_option":
-    case "choice_option_retired":
-      return "The phenomenon changed while you were filling in the report. Reload the page and check your answers.";
-    case "invalid_characteristic_value":
-      return "One of the answers is not valid.";
-    case "number_out_of_range":
-      return "A number is outside the allowed range.";
-    case "text_too_long":
-      return "A text is too long.";
-    case "invalid_request":
-      return "Something in the report is not valid. Check your answers and try again.";
-    case "unauthorized":
-      return "Your session has expired. Sign in again to file the report.";
-    case "invalid_cursor":
-      return "The list changed. Reload the page.";
-    default:
-      return fallback;
-  }
+  return (error.code !== undefined && byCode[error.code]) || fallback;
 }
