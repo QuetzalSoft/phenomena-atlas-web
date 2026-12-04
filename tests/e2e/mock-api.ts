@@ -35,6 +35,9 @@ type IncidentReportDraft = components["schemas"]["IncidentReportDraft"];
 type IncidentReportPage = components["schemas"]["IncidentReportPage"];
 type Category = components["schemas"]["Category"];
 type CategoryDefinition = components["schemas"]["CategoryDefinition"];
+type Subscription = components["schemas"]["Subscription"];
+type SubscriptionChange = components["schemas"]["SubscriptionChange"];
+type Unsubscription = components["schemas"]["Unsubscription"];
 
 /** Makes the next role change fail with this answer, whatever it asks for. */
 export interface RoleChangeFailure {
@@ -65,6 +68,13 @@ export interface PhenomenonFailure {
 /** Makes the next report fail with this answer, whatever it sends. */
 export interface ReportFailure {
   status: 400 | 401 | 404 | 409;
+  code: string;
+  details?: Record<string, unknown>;
+}
+
+/** Makes the next subscription change fail with this answer, whatever it sends. */
+export interface SubscriptionFailure {
+  status: 400 | 401 | 403 | 404 | 409;
   code: string;
   details?: Record<string, unknown>;
 }
@@ -193,6 +203,19 @@ function resetCategories() {
 }
 resetCategories();
 
+// Subscriptions, with the API's rules: one per account and phenomenon, only to a published
+// phenomenon, only with a verified email, and with regions of the current partition. Each has one
+// unsubscribe token, kept as long as it exists.
+
+let subscriptions: { accountId: string; token: string; subscription: Subscription }[] = [];
+let subscriptionFailure: SubscriptionFailure | undefined;
+
+function resetSubscriptions() {
+  subscriptions = [];
+  subscriptionFailure = undefined;
+}
+resetSubscriptions();
+
 const categoryNameKey = (name: string) =>
   name.trim().replace(/\s+/gu, " ").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
@@ -303,6 +326,7 @@ interface Claims {
   given_name?: string;
   family_name?: string;
   email?: string;
+  email_verified?: boolean;
 }
 
 function claimsOf(request: IncomingMessage): Claims | undefined {
@@ -420,6 +444,7 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
     resetPhenomena();
     resetCategories();
     resetReports();
+    resetSubscriptions();
     const createdAt = Date.parse("2026-01-01T00:00:00Z");
     accounts = seed.map(({ username, role, name, createdAt: at, locale }, index) => ({
       subject: randomUUID(),
@@ -503,6 +528,14 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
     reportFailure = await readJson<ReportFailure>(request);
     return send(response, 200, {});
   }
+  if (route === "POST /__mock/subscription-failure") {
+    subscriptionFailure = await readJson<SubscriptionFailure>(request);
+    return send(response, 200, {});
+  }
+  if (route === "POST /__mock/subscription-tokens") {
+    // The unsubscribe link of each subscription, as its mails would carry it.
+    return send(response, 200, { items: subscriptions.map(({ token, subscription }) => ({ phenomenonId: subscription.phenomenonId, token })) });
+  }
   if (route === "POST /__mock/phenomenon-failure") {
     phenomenonFailure = await readJson<PhenomenonFailure>(request);
     return send(response, 200, {});
@@ -561,6 +594,20 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
 
   if (route === "GET /categories") {
     return send(response, 200, { items: categoriesByName() });
+  }
+
+  // Unsubscribing through a mail's link is public: the token is the authorization.
+  if (route === "POST /subscriptions/unsubscribe") {
+    const { token } = await readJson<Partial<Unsubscription>>(request);
+    if (typeof token !== "string" || token.length === 0 || token.length > 256) {
+      return fail(response, 400, "invalid_request", "A token is needed.");
+    }
+    const found = subscriptions.find((candidate) => candidate.token === token);
+    if (!found) {
+      return fail(response, 404, "subscription_not_found", "No subscription has that token.");
+    }
+    subscriptions = subscriptions.filter((candidate) => candidate !== found);
+    return send(response, 204);
   }
 
   const phenomenonRoute = url.pathname.match(/^\/phenomena(?:\/(\d+)(\/status|\/index|\/index\/history|\/index\/history\/\d+)?)?$/);
@@ -626,6 +673,63 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
     const end = start + limit;
     const body: IncidentReportPage = { items: mine.slice(start, end), ...(end < mine.length && { nextCursor: String(end) }) };
     return send(response, 200, body);
+  }
+
+  const subscriptionRoute = url.pathname.match(/^\/accounts\/me\/subscriptions\/(\d+)$/);
+  if (route === "GET /accounts/me/subscriptions") {
+    // A subscription to a phenomenon that is no longer published is kept, but not listed.
+    const items = subscriptions
+      .filter((entry) => entry.accountId === me.id)
+      .map((entry) => ({ entry, phenomenon: phenomena.find((candidate) => candidate.id === entry.subscription.phenomenonId) }))
+      .filter(({ phenomenon }) => phenomenon?.status === "published")
+      .map(({ entry, phenomenon }) => ({ ...entry.subscription, phenomenonName: phenomenon!.name }))
+      .sort((a, b) => a.phenomenonName.localeCompare(b.phenomenonName));
+    return send(response, 200, { items });
+  }
+  if (subscriptionRoute && request.method === "PUT") {
+    const body = await readJson<SubscriptionChange>(request);
+    if (subscriptionFailure) {
+      const { status, code, details } = subscriptionFailure;
+      subscriptionFailure = undefined;
+      const failure: ErrorBody = { code, message: "Mocked failure.", ...(details && { details }) };
+      return send(response, status, failure);
+    }
+    const phenomenon = phenomena.find((candidate) => candidate.id === Number(subscriptionRoute[1]));
+    if (!phenomenon || (phenomenon.status !== "published" && me.role !== "admin")) {
+      return fail(response, 404, "phenomenon_not_found", "No such phenomenon.");
+    }
+    if (phenomenon.status !== "published") {
+      return fail(response, 409, "phenomenon_not_accepting_subscriptions", "Not published.");
+    }
+    if (claims.email_verified === false) {
+      return fail(response, 403, "email_not_verified", "The email is not verified.");
+    }
+    const current = new Set(versions.at(-1)!.regions.map((region) => region.id));
+    if (Array.isArray(body.regions)) {
+      const unknown = body.regions.findIndex((regionId) => !current.has(regionId));
+      if (unknown >= 0) {
+        return send(response, 400, { code: "region_not_found", message: "Not in the partition.", details: { path: `/regions/${unknown}` } } satisfies ErrorBody);
+      }
+    }
+    const regions = body.regions === "all" ? "all" : [...new Set(body.regions)];
+    const now = new Date().toISOString();
+    const existing = subscriptions.find((entry) => entry.accountId === me.id && entry.subscription.phenomenonId === phenomenon.id);
+    if (existing) {
+      // Changing the regions keeps the token, as in the API.
+      existing.subscription = { ...existing.subscription, phenomenonName: phenomenon.name, regions, updatedAt: now };
+      return send(response, 200, existing.subscription);
+    }
+    const subscription: Subscription = { phenomenonId: phenomenon.id, phenomenonName: phenomenon.name, regions, createdAt: now, updatedAt: now };
+    subscriptions.push({ accountId: me.id, token: randomUUID(), subscription });
+    return send(response, 200, subscription);
+  }
+  if (subscriptionRoute && request.method === "DELETE") {
+    const existing = subscriptions.find((entry) => entry.accountId === me.id && entry.subscription.phenomenonId === Number(subscriptionRoute[1]));
+    if (!existing) {
+      return fail(response, 404, "subscription_not_found", "Not following it.");
+    }
+    subscriptions = subscriptions.filter((entry) => entry !== existing);
+    return send(response, 204);
   }
 
   if (reportRoute && request.method === "POST") {

@@ -9,6 +9,7 @@ import { parseAsInteger, useQueryStates } from "nuqs";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Layer, type MapLayerMouseEvent, NavigationControl, Popup, Source } from "react-map-gl/maplibre";
 import { AtlasMapLazy } from "@/features/map/atlas-map-lazy";
+import { FollowButton } from "@/features/notification/follow-button";
 import { boundsOf } from "@/features/region/region-layers";
 import { useRegions } from "@/features/region/region-picker";
 import { api } from "@/lib/api";
@@ -178,6 +179,7 @@ export function IndexMap() {
       ) : (
         <p className={styles.lead}>{t("nonePublished")}</p>
       )}
+      {phenomenon && <FollowButton phenomenon={phenomenon} />}
       <IndexMapView
         partition={partition.data}
         municipalities={municipalities.data}
