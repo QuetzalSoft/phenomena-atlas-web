@@ -34,7 +34,7 @@ declare module "next-auth/jwt" {
 /** The Keycloak realm URL, such as http://localhost:8080/realms/phenomena-atlas. */
 export const keycloakIssuer = process.env.AUTH_KEYCLOAK_ISSUER;
 
-export const { handlers, auth, signIn, signOut } = NextAuth({
+export const { handlers, auth, signIn, signOut, unstable_update: updateSession } = NextAuth({
   providers: [
     Keycloak({
       clientId: process.env.AUTH_KEYCLOAK_ID,
@@ -46,7 +46,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   ],
   pages: { error: "/auth/error" },
   callbacks: {
-    async jwt({ token, account }) {
+    async jwt({ token, account, trigger }) {
       if (account) {
         return {
           ...token,
@@ -56,6 +56,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           idToken: account.id_token,
           error: undefined,
         };
+      }
+      // An update asks for fresh tokens now, such as after an email change was confirmed in
+      // Keycloak, so they carry it without waiting for the access token to expire.
+      if (trigger === "update" && !token.error) {
+        return refresh(token);
       }
       if (token.error || !token.expiresAt || Date.now() / 1000 < token.expiresAt - refreshMarginSeconds) {
         return token;

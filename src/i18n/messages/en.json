@@ -64,6 +64,8 @@
     "firstName": "First name",
     "lastName": "Last name",
     "email": "Email",
+    "changeEmail": "Change email",
+    "changeEmailHint": "A link goes to the new address. Your email changes once you follow it, and shows here within a few minutes.",
     "saving": "Saving...",
     "save": "Save",
     "cancel": "Cancel",
@@ -73,6 +75,7 @@
   "AccountFailure": {
     "unreachable": "The API did not answer. Check your connection and try again.",
     "emailInUse": "Another account already uses that email. Use a different one.",
+    "emailChangeNeedsConfirmation": "Your email changes through \"Change email\", which confirms the new address first. Nothing was changed.",
     "detailsNotAccepted": "The details were not accepted. Check the names and the email, and try again.",
     "updateUnavailable": "The details could not be updated right now. Nothing was changed. Try again.",
     "notFound": "This account no longer exists. Reload the page.",

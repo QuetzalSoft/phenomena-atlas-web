@@ -338,7 +338,6 @@ function accountOf(claims: Claims): Account {
   return entry.account;
 }
 
-/** Changes an account's details as the API does: duplicates are refused, and nothing changes on a failure. */
 /** A language the next `PUT /accounts/me/locale` refuses, to test the failure. */
 let localeFailure: { status: 400 | 401 | 404 | 409; code: string } | undefined;
 
@@ -360,8 +359,13 @@ async function chooseLocale(request: IncomingMessage, response: ServerResponse, 
   return send(response, 200, entry.account);
 }
 
-async function editProfile(request: IncomingMessage, response: ServerResponse, accountId: string) {
-  const body = await readJson<AccountProfile>(request);
+/**
+ * Changes an account's details as the API does: duplicates are refused, and nothing changes on a
+ * failure. On the caller's own account the email does not change here: one sent back unchanged
+ * is accepted, and any other refused, since Keycloak confirms a new one first.
+ */
+async function editProfile(request: IncomingMessage, response: ServerResponse, accountId: string, callerId: string) {
+  const body = await readJson<Omit<AccountProfile, "email"> & { email?: string }>(request);
   if (profileFailure) {
     const { status, code } = profileFailure;
     profileFailure = undefined;
@@ -371,8 +375,13 @@ async function editProfile(request: IncomingMessage, response: ServerResponse, a
   if (!entry) {
     return fail(response, 404, "account_not_found", "No account has that id.");
   }
+  const current = entry.account.email;
+  if (accountId === callerId && body.email !== undefined && body.email.toLowerCase() !== current?.toLowerCase()) {
+    return fail(response, 400, "email_change_needs_confirmation", "Change your email through the identity provider.");
+  }
+  const email = accountId === callerId ? current : body.email;
   const taken = accounts.some(
-    (candidate) => candidate !== entry && candidate.account.email?.toLowerCase() === body.email.toLowerCase(),
+    (candidate) => candidate !== entry && email !== undefined && candidate.account.email?.toLowerCase() === email.toLowerCase(),
   );
   if (taken) {
     return fail(response, 409, "email_already_in_use", "Another account already uses that email.");
@@ -384,7 +393,7 @@ async function editProfile(request: IncomingMessage, response: ServerResponse, a
     lastName: body.lastName,
     name: `${body.firstName} ${body.lastName}`,
     // Keycloak keeps emails in lower case.
-    email: body.email.toLowerCase(),
+    email: email?.toLowerCase(),
   };
   return send(response, 200, entry.account);
 }
@@ -661,7 +670,7 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
 
   // Anyone may edit their own details.
   if (route === "PUT /accounts/me/profile") {
-    return editProfile(request, response, me.id);
+    return editProfile(request, response, me.id, me.id);
   }
 
   if (me.role !== "admin") {
@@ -837,7 +846,7 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
 
   const profileRoute = url.pathname.match(/^\/accounts\/([^/]+)\/profile$/);
   if (request.method === "PUT" && profileRoute) {
-    return editProfile(request, response, profileRoute[1]!);
+    return editProfile(request, response, profileRoute[1]!, me.id);
   }
 
   const roleRoute = url.pathname.match(/^\/accounts\/([^/]+)\/role$/);

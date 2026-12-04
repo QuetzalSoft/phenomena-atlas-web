@@ -14,6 +14,8 @@ export function profileFailureKey(error: RequestFailed): AccountFailureKey {
   switch (error.code) {
     case "email_already_in_use":
       return "emailInUse";
+    case "email_change_needs_confirmation":
+      return "emailChangeNeedsConfirmation";
     case "invalid_account_details":
     case "invalid_request":
       return "detailsNotAccepted";

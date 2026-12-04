@@ -64,6 +64,8 @@
     "firstName": "Nombre",
     "lastName": "Apellido",
     "email": "Correo electrónico",
+    "changeEmail": "Cambiar correo",
+    "changeEmailHint": "Se envía un enlace a la nueva dirección. Tu correo cambia cuando lo sigues, y aparece aquí en unos minutos.",
     "saving": "Guardando...",
     "save": "Guardar",
     "cancel": "Cancelar",
@@ -73,6 +75,7 @@
   "AccountFailure": {
     "unreachable": "La API no respondió. Revisa tu conexión e inténtalo de nuevo.",
     "emailInUse": "Otra cuenta ya usa ese correo. Usa uno distinto.",
+    "emailChangeNeedsConfirmation": "Tu correo se cambia con \"Cambiar correo\", que confirma primero la nueva dirección. No se cambió nada.",
     "detailsNotAccepted": "No se aceptaron los datos. Revisa los nombres y el correo, e inténtalo de nuevo.",
     "updateUnavailable": "No se pudieron actualizar los datos en este momento. No se cambió nada. Inténtalo de nuevo.",
     "notFound": "Esta cuenta ya no existe. Recarga la página.",
