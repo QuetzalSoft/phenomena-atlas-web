@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { getViewer } from "@/lib/api/server";
+import { NotificationsLink } from "@/features/notification/notifications-link";
 import { displayName } from "./display-name";
 import { RoleBadge } from "./role-badge";
 import { SignInLink } from "./sign-in-link";
@@ -26,6 +27,7 @@ export async function AccountMenu() {
         <Link href="/account" className={styles.whoName}>{name ?? t("signedIn")}</Link>
         {viewer.state === "signed-in" && <RoleBadge role={viewer.account.role} />}
       </span>
+      {viewer.state === "signed-in" && <NotificationsLink label={t("notifications")} />}
       <SignOutButton />
     </>
   );

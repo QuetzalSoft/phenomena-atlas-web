@@ -6,6 +6,7 @@ import { AccountDetails } from "@/features/account/account-details";
 import { Notice } from "@/features/account/notice";
 import { RoleBadge } from "@/features/account/role-badge";
 import { SignInLink } from "@/features/account/sign-in-link";
+import { AccountNotifications } from "@/features/notification/account-notifications";
 import { getViewer } from "@/lib/api/server";
 import styles from "@/features/account/account.module.css";
 
@@ -48,6 +49,7 @@ export default async function AccountPage() {
             {t("loadFailedBody")}
           </Notice>
         )}
+        {viewer.state === "signed-in" && <AccountNotifications />}
       </div>
     </main>
   );
