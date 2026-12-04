@@ -177,9 +177,8 @@ test("refusals of the API are told in the dialog, which keeps the choice", async
 test("the notifications page lists what is followed, changes it and stops following", async ({ page }) => {
   const [robbery, gender] = await seedPublished("Robbery", "Gender violence");
   await signIn(page);
-  const bell = page.getByRole("banner").getByRole("link", { name: "Notifications" });
-  await expect(bell).toHaveAttribute("title", "Notifications");
-  await bell.click();
+  await page.goto("/account");
+  await page.getByTestId("account-notifications").getByRole("link", { name: "Notifications" }).click();
   await expect(page).toHaveURL("/notifications");
   await expect(page.getByRole("heading", { name: "My subscriptions" })).toBeVisible();
 
@@ -279,16 +278,18 @@ test("unsubscribing by link while signed in leaves the account's subscriptions i
   expect(await tokens()).toEqual([]);
 });
 
-test("on a narrow screen the header has no bell, and the account page links to the notifications", async ({ page }) => {
+test("the account page links to the notifications at every width, and the header does not", async ({ page }) => {
   await signIn(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/account");
-  await expect(page.getByRole("banner").getByRole("link", { name: "Notifications" })).toBeHidden();
+  await expect(page.getByRole("banner").getByRole("link", { name: "Notifications" })).toHaveCount(0);
 
   await page.getByTestId("account-notifications").getByRole("link", { name: "Notifications" }).click();
   await expect(page).toHaveURL("/notifications");
   await expect(page.getByRole("heading", { name: "My subscriptions" })).toBeVisible();
 
   await page.setViewportSize({ width: 1280, height: 720 });
-  await expect(page.getByRole("banner").getByRole("link", { name: "Notifications" })).toBeVisible();
+  await page.goto("/account");
+  await expect(page.getByRole("banner").getByRole("link", { name: "Notifications" })).toHaveCount(0);
+  await expect(page.getByTestId("account-notifications").getByRole("link", { name: "Notifications" })).toBeVisible();
 });

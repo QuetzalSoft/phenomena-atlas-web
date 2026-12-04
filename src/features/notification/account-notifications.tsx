@@ -3,10 +3,7 @@ import Link from "next/link";
 import ui from "@/components/ui.module.css";
 import styles from "./notification.module.css";
 
-/**
- * The way to the notifications page from one's account, at every width: the header's bell is
- * hidden on narrow screens so the header keeps its layout there.
- */
+/** The way to the notifications page from one's account, at every width. */
 export async function AccountNotifications() {
   const t = await getTranslations("Subscriptions");
   return (
