@@ -2,6 +2,7 @@
 
 import type { Feature, FeatureCollection } from "geojson";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useQueryStates } from "nuqs";
@@ -24,7 +25,7 @@ import {
   splitRegion,
 } from "./partition-ops";
 import { markColors } from "./region-colors";
-import { failureCopy, operationCopy } from "./region-copy";
+import { failureKey, operationKey } from "./region-copy";
 import { boundsOf, regionFillLayer, RegionLayers } from "./region-layers";
 import { partitionQueryKey, regionQueryKeys } from "./region-queries";
 import styles from "./regions.module.css";
@@ -51,13 +52,14 @@ interface Problem {
   area?: MultiPolygon;
 }
 
-const numberFormat = new Intl.NumberFormat("en");
-
 /**
  * The admin's region editor: the partition on a map, the tools that reshape it, and the
  * changes waiting to be saved as the next version.
  */
 export function RegionEditor() {
+  const t = useTranslations("Regions");
+  const failures = useTranslations("RegionFailure");
+  const operations = useTranslations("RegionOperation");
   const api = useSessionApi();
   const queryClient = useQueryClient();
   const mapRef = useRef<MapRef>(null);
@@ -112,7 +114,7 @@ export function RegionEditor() {
     if (drawing.kind === "split") {
       const result = splitRegion(selected.geometry, drawing.points);
       if (!result.ok) {
-        setMessage({ tone: "error", text: operationCopy(result.error) });
+        setMessage({ tone: "error", text: operations(operationKey(result.error)) });
         return;
       }
       const [keptPopulation, cutPopulation] = splitPopulation(selected.population, result.value.kept, result.value.cut);
@@ -127,7 +129,7 @@ export function RegionEditor() {
     }
     const result = reassignArea(drawing.points, selected, draft.regions.values(), municipality.geometry);
     if (!result.ok) {
-      setMessage({ tone: "error", text: operationCopy(result.error) });
+      setMessage({ tone: "error", text: operations(operationKey(result.error)) });
       return;
     }
     const emptied = result.value.neighbours.filter((neighbour) => !neighbour.geometry).map((neighbour) => neighbour.key);
@@ -138,8 +140,7 @@ export function RegionEditor() {
     setTool({ kind: "select" });
     edit(
       applyEdit(draft, { upsert: [{ ...selected, geometry: result.value.target }, ...shrunk], remove: emptied }),
-      `${selected.name} took land from ${result.value.neighbours.length} ${result.value.neighbours.length === 1 ? "region" : "regions"}` +
-        (emptied.length > 0 ? `; ${emptied.length} left with none will be retired.` : ". Check their populations."),
+      t("tookLand", { name: selected.name, count: result.value.neighbours.length, retired: emptied.length }),
     );
   };
 
@@ -162,7 +163,7 @@ export function RegionEditor() {
           },
         ],
       }),
-      `${region.name} was split. The new region is ${pendingSplit.name.trim()}.`,
+      t("splitDone", { region: region.name, name: pendingSplit.name.trim() }),
     );
     setPendingSplit(undefined);
   };
@@ -173,7 +174,7 @@ export function RegionEditor() {
     }
     const result = mergeRegions(keep, absorb);
     if (!result.ok) {
-      setMessage({ tone: "error", text: operationCopy(result.error) });
+      setMessage({ tone: "error", text: operations(operationKey(result.error)) });
       return;
     }
     setTool({ kind: "select" });
@@ -182,7 +183,7 @@ export function RegionEditor() {
         upsert: [{ ...keep, geometry: result.value, population: keep.population + absorb.population }],
         remove: [absorb.key],
       }),
-      `${absorb.name} was merged into ${keep.name}, and their populations added up.`,
+      t("merged", { absorbed: absorb.name, kept: keep.name }),
     );
   };
 
@@ -203,7 +204,7 @@ export function RegionEditor() {
       // Keep showing the edits until the saved version has replaced them on the map.
       await queryClient.invalidateQueries({ queryKey: regionQueryKeys.all });
       setEdits(undefined);
-      setMessage({ tone: "ok", text: `Saved as version ${version.number}.` });
+      setMessage({ tone: "ok", text: t("savedAs", { number: version.number }) });
     },
     onError: (error, change) => {
       const failure = error instanceof RequestFailed ? error : new RequestFailed(undefined, undefined);
@@ -216,15 +217,15 @@ export function RegionEditor() {
       });
       setMessage({
         tone: "error",
-        text: failureCopy(failure, "The change could not be saved. Try again."),
+        text: failures(failureKey(failure, "saveFailed")),
         ...(failure.code === "partition_version_conflict" && {
           action: (
             <button type="button" className={ui.button} onClick={() => void reloadLatest()}>
-              Load the latest version
+              {t("loadLatest")}
             </button>
           ),
         }),
-        ...(failure.status === 401 && { action: <SignInLink label="Sign in again" /> }),
+        ...(failure.status === 401 && { action: <SignInLink label={t("signInAgain")} /> }),
       });
     },
   });
@@ -306,7 +307,7 @@ export function RegionEditor() {
     const error = partition.error ?? municipalities.error;
     return (
       <p className={styles.loadError} role="alert">
-        {failureCopy(error, "The regions could not be loaded. Reload the page to try again.")}
+        {failures(failureKey(error, "regionsLoadFailed"))}
       </p>
     );
   }
@@ -368,7 +369,7 @@ export function RegionEditor() {
             </Source>
           </AtlasMapLazy>
         ) : (
-          <p className={styles.mapLoading}>Loading the regions...</p>
+          <p className={styles.mapLoading}>{t("loadingRegions")}</p>
         )}
         {hovered && !drawing && (
           <div className={styles.hoverCard} aria-hidden>
@@ -377,13 +378,13 @@ export function RegionEditor() {
           </div>
         )}
         {drawing && (
-          <div className={styles.drawingBar} role="toolbar" aria-label="Drawing">
+          <div className={styles.drawingBar} role="toolbar" aria-label={t("drawing")}>
             <span>
               {drawing.kind === "split"
-                ? "Click points of a line that crosses the region."
-                : "Click the corners of the area to give to the region."}{" "}
+                ? t("drawSplit")
+                : t("drawReassign")}{" "}
               <span className={styles.muted}>
-                {drawing.points.length} {drawing.points.length === 1 ? "point" : "points"}
+                {t("points", { count: drawing.points.length })}
               </span>
             </span>
             <button
@@ -393,16 +394,16 @@ export function RegionEditor() {
               onClick={finishDrawing}
               disabled={drawing.points.length < (drawing.kind === "split" ? 2 : 3)}
             >
-              Finish
+              {t("finish")}
             </button>
             <button type="button" className={ui.button} onClick={cancelTool}>
-              Cancel
+              {t("cancel")}
             </button>
           </div>
         )}
       </div>
 
-      <aside className={styles.panel} aria-label="Region editor">
+      <aside className={styles.panel} aria-label={t("panelLabel")}>
         {draft && (
           <RegionSearch
             regions={regions}
@@ -428,28 +429,28 @@ export function RegionEditor() {
             <div className={styles.cardHeader}>
               <h2 className={styles.cardTitle}>{selected.name}</h2>
               <button type="button" className={styles.linkButton} onClick={() => { setSelectedKey(undefined); cancelTool(); }}>
-                Close
+                {t("close")}
               </button>
             </div>
             <dl className={styles.facts}>
-              <dt>Id</dt>
+              <dt>{t("id")}</dt>
               <dd data-testid="selected-region-id">
                 {selected.id !== undefined ? (
                   <>
                     <code>{selected.id}</code>{" "}
                     <button type="button" className={styles.linkButton} onClick={() => void navigator.clipboard?.writeText(String(selected.id))}>
-                      Copy
+                      {t("copy")}
                     </button>
                   </>
                 ) : (
-                  <span className={styles.muted}>Assigned when saved</span>
+                  <span className={styles.muted}>{t("assignedWhenSaved")}</span>
                 )}
               </dd>
-              <dt>Municipality</dt>
+              <dt>{t("municipality")}</dt>
               <dd>{municipalityName(selected.municipalityCode)}</dd>
             </dl>
             <label className={styles.field}>
-              <span>Name</span>
+              <span>{t("name")}</span>
               <input
                 className={styles.input}
                 value={selected.name}
@@ -459,7 +460,7 @@ export function RegionEditor() {
               />
             </label>
             <label className={styles.field}>
-              <span>Population</span>
+              <span>{t("population")}</span>
               <input
                 className={styles.input}
                 type="number"
@@ -479,9 +480,9 @@ export function RegionEditor() {
                   confirmSplit();
                 }}
               >
-                <p className={styles.subformTitle}>Split into two regions</p>
+                <p className={styles.subformTitle}>{t("splitTitle")}</p>
                 <label className={styles.field}>
-                  <span>New region name</span>
+                  <span>{t("newRegionName")}</span>
                   <input
                     className={styles.input}
                     value={pendingSplit.name}
@@ -498,51 +499,51 @@ export function RegionEditor() {
                       type="number"
                       min={0}
                       value={pendingSplit.keptPopulation}
-                      aria-label={`Population of ${selected.name}`}
+                      aria-label={t("populationOf", { name: selected.name })}
                       onChange={(event) => setPendingSplit({ ...pendingSplit, keptPopulation: Math.max(0, Math.trunc(Number(event.target.value) || 0)) })}
                     />
                   </label>
                   <label className={styles.field}>
-                    <span>New region</span>
+                    <span>{t("newRegion")}</span>
                     <input
                       className={styles.input}
                       type="number"
                       min={0}
                       value={pendingSplit.cutPopulation}
-                      aria-label="Population of the new region"
+                      aria-label={t("populationOfNew")}
                       onChange={(event) => setPendingSplit({ ...pendingSplit, cutPopulation: Math.max(0, Math.trunc(Number(event.target.value) || 0)) })}
                     />
                   </label>
                 </div>
-                <p className={styles.hint}>Populations start in proportion to area. The new region is shown in green.</p>
+                <p className={styles.hint}>{t("splitHint")}</p>
                 <div className={styles.actions}>
                   <button type="submit" className={`${ui.button} ${styles.primary}`} disabled={!pendingSplit.name.trim()}>
-                    Apply split
+                    {t("applySplit")}
                   </button>
                   <button type="button" className={ui.button} onClick={() => setPendingSplit(undefined)}>
-                    Cancel
+                    {t("cancel")}
                   </button>
                 </div>
               </form>
             ) : (
               <div className={styles.tools}>
                 <button type="button" className={ui.button} onClick={() => { setMessage(undefined); setTool({ kind: "split", points: [] }); }} disabled={!!drawing}>
-                  Split
+                  {t("split")}
                 </button>
                 <button
                   type="button"
                   className={ui.button}
                   aria-pressed={tool.kind === "merge"}
                   onClick={() => {
-                    setMessage(tool.kind === "merge" ? undefined : { tone: "info", text: `Click a neighbouring region to merge it into ${selected.name}.` });
+                    setMessage(tool.kind === "merge" ? undefined : { tone: "info", text: t("mergeInfo", { name: selected.name }) });
                     setTool(tool.kind === "merge" ? { kind: "select" } : { kind: "merge" });
                   }}
                   disabled={!!drawing}
                 >
-                  {tool.kind === "merge" ? "Cancel merge" : "Merge a neighbour"}
+                  {tool.kind === "merge" ? t("cancelMerge") : t("mergeNeighbour")}
                 </button>
                 <button type="button" className={ui.button} onClick={() => { setMessage(undefined); setTool({ kind: "reassign", points: [] }); }} disabled={!!drawing}>
-                  Reassign area
+                  {t("reassignArea")}
                 </button>
               </div>
             )}
@@ -550,10 +551,9 @@ export function RegionEditor() {
         ) : (
           draft && (
             <section className={styles.card}>
-              <h2 className={styles.cardTitle}>Version {draft.baseVersion}</h2>
+              <h2 className={styles.cardTitle}>{t("version", { number: draft.baseVersion })}</h2>
               <p className={styles.muted}>
-                {numberFormat.format(regions.length)} regions in {municipalities.data?.features.length ?? 0} municipalities. Select a region on the map
-                or search for it to edit it.
+                {t("summary", { regions: regions.length, municipalities: municipalities.data?.features.length ?? 0 })}
               </p>
             </section>
           )
@@ -570,7 +570,7 @@ export function RegionEditor() {
         )}
 
         <Link href="/admin/regions/history" className={styles.historyLink}>
-          Version history
+          {t("historyLink")}
         </Link>
       </aside>
     </div>
@@ -586,6 +586,7 @@ function RegionSearch({
   municipalityName: (code: string) => string;
   onPick: (region: EditableRegion) => void;
 }) {
+  const t = useTranslations("Regions");
   const [text, setText] = useState("");
   const query = normalize(text.trim());
   const matches = query
@@ -595,18 +596,18 @@ function RegionSearch({
   return (
     <div className={styles.search}>
       <label className={styles.field}>
-        <span>Find a region</span>
+        <span>{t("findRegion")}</span>
         <input
           className={styles.input}
           type="search"
           value={text}
-          placeholder="Name or id"
+          placeholder={t("namePlaceholder")}
           onChange={(event) => setText(event.target.value)}
         />
       </label>
       {query && (
-        <ul className={styles.results} aria-label="Matching regions">
-          {matches.length === 0 && <li className={styles.muted}>No region matches.</li>}
+        <ul className={styles.results} aria-label={t("matching")}>
+          {matches.length === 0 && <li className={styles.muted}>{t("noMatch")}</li>}
           {matches.map((region) => (
             <li key={region.key}>
               <button
@@ -619,7 +620,7 @@ function RegionSearch({
               >
                 <span>{region.name}</span>
                 <span className={styles.muted}>
-                  {region.id ?? "new"} · {municipalityName(region.municipalityCode)}
+                  {region.id ?? t("newTag")} · {municipalityName(region.municipalityCode)}
                 </span>
               </button>
             </li>
@@ -643,42 +644,43 @@ function PendingChanges({
   onDiscard: () => void;
   onPick: (key: string) => void;
 }) {
+  const t = useTranslations("Regions");
   const edited = draft.edited.flatMap((key) => draft.regions.get(key) ?? []);
   const invalid = edited.some((region) => region.name.trim() === "");
   const count = edited.length + draft.retired.length;
 
   return (
     <section className={styles.card} data-testid="pending-changes">
-      <h2 className={styles.cardTitle}>Unsaved changes</h2>
+      <h2 className={styles.cardTitle}>{t("unsavedTitle")}</h2>
       {count === 0 ? (
-        <p className={styles.muted}>None. Changes stay here until you save them as a new version.</p>
+        <p className={styles.muted}>{t("none")}</p>
       ) : (
         <>
           <ul className={styles.changes}>
             {edited.map((region) => (
               <li key={region.key}>
                 <button type="button" className={styles.linkButton} onClick={() => onPick(region.key)}>
-                  {region.name || "Unnamed region"}
+                  {region.name || t("unnamed")}
                 </button>
                 <span className={styles.changeKind} data-kind={region.id === undefined ? "new" : "changed"}>
-                  {region.id === undefined ? "new" : "changed"}
+                  {region.id === undefined ? t("kindNew") : t("kindChanged")}
                 </span>
               </li>
             ))}
             {draft.retired.map((id) => (
               <li key={id}>
-                <span>Region {id}</span>
-                <span className={styles.changeKind} data-kind="retired">retired</span>
+                <span>{t("regionN", { id })}</span>
+                <span className={styles.changeKind} data-kind="retired">{t("kindRetired")}</span>
               </li>
             ))}
           </ul>
-          {invalid && <p className={styles.errorText}>Every region needs a name.</p>}
+          {invalid && <p className={styles.errorText}>{t("needName")}</p>}
           <div className={styles.actions}>
             <button type="button" className={`${ui.button} ${styles.primary}`} onClick={onSave} disabled={saving || invalid}>
-              {saving ? "Saving..." : "Save version"}
+              {saving ? t("saving") : t("saveVersion")}
             </button>
             <button type="button" className={ui.button} onClick={onDiscard} disabled={saving}>
-              Discard
+              {t("discard")}
             </button>
           </div>
         </>

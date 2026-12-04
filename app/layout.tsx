@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
+import { NextIntlClientProvider } from "next-intl";
+import { getLocale, getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
+import { LanguageSelect } from "@/components/language-select";
 import { NavLink } from "@/components/nav-link";
 import { SiteHeader } from "@/components/site-header";
 import { AccountMenu } from "@/features/account/account-menu";
@@ -13,30 +16,38 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const [session, viewer] = await Promise.all([auth(), getViewer()]);
+  const [session, viewer, locale, t] = await Promise.all([
+    auth(),
+    getViewer(),
+    getLocale(),
+    getTranslations("Nav"),
+  ]);
   const signedIn = viewer.state === "signed-in";
   const isAdmin = signedIn && viewer.account.role === "admin";
 
   return (
-    <html lang="en">
+    <html lang={locale}>
       <body>
-        <Providers session={session}>
-          <SiteHeader
-            nav={
-              <>
-                <NavLink href="/dashboard">System status</NavLink>
-                {signedIn && <NavLink href="/reports/new">File a report</NavLink>}
-                {signedIn && <NavLink href="/reports/mine">My reports</NavLink>}
-                {isAdmin && <NavLink href="/admin/accounts">Accounts</NavLink>}
-                {isAdmin && <NavLink href="/admin/regions">Regions</NavLink>}
-                {isAdmin && <NavLink href="/admin/phenomena">Phenomena</NavLink>}
-                {isAdmin && <NavLink href="/admin/categories">Categories</NavLink>}
-              </>
-            }
-            account={<AccountMenu />}
-          />
-          {children}
-        </Providers>
+        <NextIntlClientProvider>
+          <Providers session={session}>
+            <SiteHeader
+              nav={
+                <>
+                  <NavLink href="/dashboard">{t("systemStatus")}</NavLink>
+                  {signedIn && <NavLink href="/reports/new">{t("fileReport")}</NavLink>}
+                  {signedIn && <NavLink href="/reports/mine">{t("myReports")}</NavLink>}
+                  {isAdmin && <NavLink href="/admin/accounts">{t("accounts")}</NavLink>}
+                  {isAdmin && <NavLink href="/admin/regions">{t("regions")}</NavLink>}
+                  {isAdmin && <NavLink href="/admin/phenomena">{t("phenomena")}</NavLink>}
+                  {isAdmin && <NavLink href="/admin/categories">{t("categories")}</NavLink>}
+                </>
+              }
+              language={<LanguageSelect />}
+              account={<AccountMenu />}
+            />
+            {children}
+          </Providers>
+        </NextIntlClientProvider>
       </body>
     </html>
   );

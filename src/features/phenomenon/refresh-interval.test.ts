@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { t } from "@/i18n/test-translator";
 import {
   amountOf,
   defaultRefreshIntervalMinutes,
@@ -51,36 +52,36 @@ describe("turning what is typed into minutes", () => {
 describe("checking an interval as the API would", () => {
   it("accepts a whole number of minutes from 5 to 43200", () => {
     for (const minutes of [5, 90, 43_200, minutesOf({ amount: 1.5, unit: "hours" })]) {
-      expect(refreshIntervalIssue(minutes)).toBeUndefined();
+      expect(refreshIntervalIssue(minutes, t)).toBeUndefined();
     }
   });
 
   it("refuses an empty field, a part of a minute and anything out of range", () => {
-    expect(refreshIntervalIssue(minutesOf({ amount: undefined, unit: "minutes" }))).toBe("Enter how often to refresh the map.");
-    expect(refreshIntervalIssue(minutesOf({ amount: 0.5, unit: "minutes" }))).toBe("Use a whole number of minutes.");
+    expect(refreshIntervalIssue(minutesOf({ amount: undefined, unit: "minutes" }), t)).toBe("Enter how often to refresh the map.");
+    expect(refreshIntervalIssue(minutesOf({ amount: 0.5, unit: "minutes" }), t)).toBe("Use a whole number of minutes.");
     for (const minutes of [0, 4, 43_201, minutesOf({ amount: 31, unit: "days" })]) {
-      expect(refreshIntervalIssue(minutes)).toBe("Use an interval from 5 minutes to 30 days.");
+      expect(refreshIntervalIssue(minutes, t)).toBe("Use an interval from 5 minutes to 30 days.");
     }
   });
 });
 
 describe("the interval as text", () => {
   it("uses the largest unit, singular or plural", () => {
-    expect(intervalText(360)).toBe("Every 6 hours");
-    expect(intervalText(60)).toBe("Every hour");
-    expect(intervalText(1440)).toBe("Every day");
-    expect(intervalText(90)).toBe("Every 90 minutes");
-    expect(intervalText(43_200)).toBe("Every 30 days");
-    expect(intervalText(1)).toBe("Every minute");
+    expect(intervalText(360, t)).toBe("Every 6 hours");
+    expect(intervalText(60, t)).toBe("Every hour");
+    expect(intervalText(1440, t)).toBe("Every day");
+    expect(intervalText(90, t)).toBe("Every 90 minutes");
+    expect(intervalText(43_200, t)).toBe("Every 30 days");
+    expect(intervalText(1, t)).toBe("Every minute");
   });
 });
 
 describe("a length of time as text", () => {
   it("uses the largest unit, with its amount, singular or plural", () => {
-    expect(durationText(60)).toBe("1 hour");
-    expect(durationText(360)).toBe("6 hours");
-    expect(durationText(90)).toBe("90 minutes");
-    expect(durationText(1)).toBe("1 minute");
-    expect(durationText(2880)).toBe("2 days");
+    expect(durationText(60, t)).toBe("1 hour");
+    expect(durationText(360, t)).toBe("6 hours");
+    expect(durationText(90, t)).toBe("90 minutes");
+    expect(durationText(1, t)).toBe("1 minute");
+    expect(durationText(2880, t)).toBe("2 days");
   });
 });

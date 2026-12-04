@@ -1,6 +1,7 @@
 // A phenomenon's index color stops as an admin edits them. See ADR 0022 in the system
 // repository; how they become colours is in features/index-map/color-scale.ts.
 
+import type { DefinitionT } from "@/i18n/definition-translator";
 import { colorStopsIssue, maxColorStops } from "@/features/index-map/color-scale";
 
 /** One stop being edited. `value` is undefined while empty, NaN while not a number. */
@@ -50,9 +51,9 @@ export function reversed(items: readonly StopItem[]): StopItem[] {
 }
 
 /** What is wrong with the stops a change sends, or undefined. None at all is a problem only once published. */
-export function indexColorStopsIssue(stops: number[] | null, status: "draft" | "published" | "archived"): string | undefined {
+export function indexColorStopsIssue(stops: number[] | null, status: "draft" | "published" | "archived", t: DefinitionT): string | undefined {
   if (stops === null) {
-    return status === "draft" ? undefined : "Add a colour scale. A published or archived phenomenon needs one.";
+    return status === "draft" ? undefined : t("scaleNeeded");
   }
-  return colorStopsIssue(stops.map((stop) => (Number.isNaN(stop) ? undefined : stop)));
+  return colorStopsIssue(stops.map((stop) => (Number.isNaN(stop) ? undefined : stop)), t);
 }

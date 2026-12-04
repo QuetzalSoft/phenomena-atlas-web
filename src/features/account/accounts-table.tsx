@@ -2,6 +2,7 @@
 
 import type { components } from "@quetzalsoft/phenomena-atlas-contract";
 import { keepPreviousData, useInfiniteQuery, useMutation, useQueryClient, type InfiniteData } from "@tanstack/react-query";
+import { useFormatter, useTranslations } from "next-intl";
 import Link from "next/link";
 import { useQueryStates } from "nuqs";
 import { useCallback, useState, type ReactNode } from "react";
@@ -20,8 +21,9 @@ import {
 import { AccountsFilters } from "./accounts-filters";
 import { accountsPageSize, accountsQueryKey } from "./accounts-query";
 import { displayName } from "./display-name";
+import { type AccountFailureKey } from "./profile-failure";
 import { ProfileForm } from "./profile-form";
-import { roleInfo, roles, type Role } from "./role";
+import { roles, type Role } from "./role";
 import { SignInLink } from "./sign-in-link";
 import styles from "./account.module.css";
 
@@ -41,6 +43,9 @@ interface AccountsTableProps {
  * change other accounts' roles here.
  */
 export function AccountsTable({ me, initialFilters, firstPage }: AccountsTableProps) {
+  const t = useTranslations("AccountsTable");
+  const failures = useTranslations("AccountFailure");
+  const filtersText = useTranslations("AccountFilters");
   const api = useSessionApi();
   // Shallow: changing a filter fetches from the browser instead of re-rendering the page.
   const [filters, setFilters] = useQueryStates(accountFilterParsers, { history: "replace" });
@@ -73,31 +78,29 @@ export function AccountsTable({ me, initialFilters, firstPage }: AccountsTablePr
 
   let emptyState: ReactNode;
   if (inverted) {
-    emptyState = "Fix the date range to see accounts.";
+    emptyState = t("fixRange");
   } else if (accounts.isPending) {
-    emptyState = "Loading accounts...";
+    emptyState = t("loading");
   } else if (accounts.isError && !accounts.isFetchNextPageError) {
-    emptyState = failureCopy(accounts.error, "The accounts could not be loaded. Try again.");
+    emptyState = failures(failureKey(accounts.error, "loadFailed"));
   } else if (rows.length === 0) {
     emptyState = filtered ? (
       <>
-        No accounts match these filters.{" "}
-        <button type="button" className={styles.linkButton} onClick={clearFilters}>Clear filters</button>
+        {t("noMatch")}{" "}
+        <button type="button" className={styles.linkButton} onClick={clearFilters}>{filtersText("clear")}</button>
       </>
     ) : (
-      "No accounts yet."
+      t("none")
     );
   }
 
   return (
-    <section aria-label="Accounts">
+    <section aria-label={t("ariaLabel")}>
       <AccountsFilters filters={filters} onChange={changeFilters} />
 
       {accounts.data && !inverted && (
         <p className={styles.resultCount} data-testid="accounts-count" aria-live="polite">
-          {rows.length} {filtered ? "matching " : ""}
-          {rows.length === 1 ? "account" : "accounts"}
-          {accounts.hasNextPage ? " loaded" : ""}
+          {t(countKey(filtered, accounts.hasNextPage), { count: rows.length })}
         </p>
       )}
 
@@ -106,9 +109,9 @@ export function AccountsTable({ me, initialFilters, firstPage }: AccountsTablePr
           <table className={styles.table} data-testid="accounts-table">
             <thead>
               <tr>
-                <th scope="col">Account</th>
-                <th scope="col">Role</th>
-                <th scope="col" className={styles.createdColumn}>Created</th>
+                <th scope="col">{t("colAccount")}</th>
+                <th scope="col">{t("colRole")}</th>
+                <th scope="col" className={styles.createdColumn}>{t("colCreated")}</th>
               </tr>
             </thead>
             <tbody>
@@ -131,7 +134,7 @@ export function AccountsTable({ me, initialFilters, firstPage }: AccountsTablePr
           <footer className={styles.tableFooter}>
             {accounts.isFetchNextPageError && (
               <p className={styles.errorText} role="alert">
-                {failureCopy(accounts.error, "The next accounts could not be loaded.")}
+                {failures(failureKey(accounts.error, "nextLoadFailed"))}
               </p>
             )}
             <button
@@ -140,7 +143,7 @@ export function AccountsTable({ me, initialFilters, firstPage }: AccountsTablePr
               onClick={() => void accounts.fetchNextPage()}
               disabled={accounts.isFetchingNextPage}
             >
-              {accounts.isFetchingNextPage ? "Loading..." : "Load more"}
+              {accounts.isFetchingNextPage ? t("loadingMore") : t("loadMore")}
             </button>
           </footer>
         )}
@@ -150,6 +153,11 @@ export function AccountsTable({ me, initialFilters, firstPage }: AccountsTablePr
 }
 
 function AccountRow({ account, isMe, api, queryKey }: { account: Account; isMe: boolean; api: ApiClient; queryKey: QueryKey }) {
+  const t = useTranslations("AccountsTable");
+  const roleNames = useTranslations("Roles");
+  const failures = useTranslations("AccountFailure");
+  const profile = useTranslations("ProfileForm");
+  const format = useFormatter();
   const queryClient = useQueryClient();
   const [failure, setFailure] = useState<RequestFailed | undefined>();
   const [editing, setEditing] = useState(false);
@@ -172,12 +180,12 @@ function AccountRow({ account, isMe, api, queryKey }: { account: Account; isMe: 
     <tr data-testid="account-row" data-account-id={account.id}>
       <td>
         <div className={styles.accountName}>
-          {name ?? <span className={styles.muted}>Never signed in</span>}
-          {isMe && <span className={styles.youTag}>You</span>}
+          {name ?? <span className={styles.muted}>{t("neverSignedIn")}</span>}
+          {isMe && <span className={styles.youTag}>{t("you")}</span>}
         </div>
         {detail.length > 0 && <div className={styles.accountDetail}>{detail.join(" · ")}</div>}
         {isMe ? (
-          <Link href="/account" className={styles.rowAction}>Edit your details</Link>
+          <Link href="/account" className={styles.rowAction}>{t("editYourDetails")}</Link>
         ) : editing ? (
           <ProfileForm
             testId="account-edit-form"
@@ -194,13 +202,13 @@ function AccountRow({ account, isMe, api, queryKey }: { account: Account; isMe: 
           />
         ) : (
           <button type="button" className={`${styles.linkButton} ${styles.rowAction}`} onClick={() => setEditing(true)}>
-            Edit details
+            {t("editDetails")}
           </button>
         )}
       </td>
       <td>
         <label htmlFor={selectId} className={styles.visuallyHidden}>
-          Role of {name ?? "this account"}
+          {t("roleOf", { name: name ?? t("thisAccount") })}
         </label>
         <select
           id={selectId}
@@ -212,23 +220,23 @@ function AccountRow({ account, isMe, api, queryKey }: { account: Account; isMe: 
           onChange={(event) => change.mutate(event.target.value as Role)}
         >
           {roles.map((role) => (
-            <option key={role} value={role}>{roleInfo[role].label}</option>
+            <option key={role} value={role}>{roleNames(`${role}.label`)}</option>
           ))}
         </select>
         {isMe && (
           <p id={`${selectId}-note`} className={styles.rowNote}>
-            Another admin has to change your role.
+            {t("anotherAdmin")}
           </p>
         )}
         {!isMe && failure && (
           <p id={`${selectId}-note`} className={styles.errorText} role="alert">
-            {failureCopy(failure, "The role could not be changed. Try again.")}
-            {failure.status === 401 && <> <SignInLink label="Sign in again" /></>}
+            {failures(failureKey(failure, "roleChangeFailed"))}
+            {failure.status === 401 && <> <SignInLink label={profile("signInAgain")} /></>}
           </p>
         )}
       </td>
       <td className={styles.createdColumn}>
-        <time dateTime={account.createdAt}>{formatDate(account.createdAt)}</time>
+        <time dateTime={account.createdAt}>{format.dateTime(new Date(account.createdAt), { dateStyle: "medium", timeZone: "UTC" })}</time>
       </td>
     </tr>
   );
@@ -247,31 +255,33 @@ function replaceAccount(queryClient: ReturnType<typeof useQueryClient>, queryKey
   );
 }
 
-function failureCopy(error: unknown, fallback: string): string {
+function countKey(filtered: boolean, loadedOnly: boolean) {
+  if (filtered) {
+    return loadedOnly ? "countMatchingLoaded" : "countMatching";
+  }
+  return loadedOnly ? "countPlainLoaded" : "countPlain";
+}
+
+/** Which message explains a failed request, or `fallback` when nothing more specific is known. */
+function failureKey(error: unknown, fallback: AccountFailureKey): AccountFailureKey {
   if (!(error instanceof RequestFailed)) {
     return fallback;
   }
   if (error.status === undefined) {
-    return "The API did not answer. Check your connection and try again.";
+    return "unreachable";
   }
   switch (error.code) {
     case "own_role_change_forbidden":
-      return "You cannot change your own role. Another admin has to do it.";
+      return "ownRoleChange";
     case "account_not_found":
-      return "This account no longer exists. Reload the page.";
+      return "notFound";
     case "unauthorized":
-      return "Your session has expired.";
+      return "sessionExpired";
     case "invalid_date_range":
-      return "The end date is before the start date.";
+      return "invalidDateRange";
     case "forbidden":
-      return "You no longer have the admin role. Reload the page.";
+      return "adminRoleLost";
     default:
       return fallback;
   }
-}
-
-const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
-
-function formatDate(iso: string): string {
-  return dateFormat.format(new Date(iso));
 }

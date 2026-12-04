@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { aggregateText, formatNumber, formulaText, needsParentheses, type NodePath, rootPath, type WeightingExpression } from "./weighting-tree";
 import styles from "./phenomenon.module.css";
@@ -7,6 +8,7 @@ import styles from "./phenomenon.module.css";
  * empty boxes; the one at `problemPath`, if any, in the error colour.
  */
 export function Formula({ tree, labelOf, problemPath }: { tree: WeightingExpression; labelOf: (key: string) => string; problemPath?: string | undefined }) {
+  const t = useTranslations("Definition");
   const render = (node: WeightingExpression, path: NodePath): ReactNode => {
     switch (node.kind) {
       case "blank":
@@ -14,9 +16,9 @@ export function Formula({ tree, labelOf, problemPath }: { tree: WeightingExpress
       case "number":
         return <span>{formatNumber(node.value)}</span>;
       case "population":
-        return <span className={styles.term}>Population</span>;
+        return <span className={styles.term}>{t("population")}</span>;
       case "aggregate":
-        return <span className={styles.term}>{aggregateText(node, labelOf)}</span>;
+        return <span className={styles.term}>{aggregateText(node, labelOf, t)}</span>;
       case "operation": {
         const left = render(node.left, `${path}/left`);
         const right = render(node.right, `${path}/right`);
@@ -41,9 +43,9 @@ export function Formula({ tree, labelOf, problemPath }: { tree: WeightingExpress
   };
 
   return (
-    <div className={styles.formula} role="img" aria-label={`Index = ${formulaText(tree, labelOf)}`} data-testid="formula">
+    <div className={styles.formula} role="img" aria-label={`${t("formulaIndex")} = ${formulaText(tree, labelOf, t)}`} data-testid="formula">
       <span className={styles.formulaLine} aria-hidden>
-        <span>Index =</span>
+        <span>{t("formulaIndex")} =</span>
         {render(tree, rootPath)}
       </span>
     </div>

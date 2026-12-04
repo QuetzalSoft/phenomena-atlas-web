@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { type KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import form from "./form.module.css";
 import styles from "./search-select.module.css";
@@ -54,6 +55,7 @@ export function SearchSelect<T extends string | number>({
   onCreate,
   ...aria
 }: SearchSelectProps<T>) {
+  const t = useTranslations("SearchSelect");
   const ownId = useId();
   const listId = `${ownId}-list`;
   const [open, setOpen] = useState(false);
@@ -224,13 +226,13 @@ export function SearchSelect<T extends string | number>({
                   onMouseMove={() => setActive(matches.length)}
                   onClick={create}
                 >
-                  <span>Create &quot;{typed}&quot;</span>
+                  <span>{t("createOption", { name: typed })}</span>
                 </li>
               )}
             </ul>
           ) : (
             <p className={styles.empty} role="status">
-              Nothing matches &quot;{query}&quot;.
+              {t("nothingMatches", { query })}
             </p>
           )}
         </div>

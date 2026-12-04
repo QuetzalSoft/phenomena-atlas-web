@@ -2,12 +2,13 @@
 
 import type { components } from "@quetzalsoft/phenomena-atlas-contract";
 import { useMutation } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 import { SearchSelect } from "@/components/search-select";
 import { call } from "@/lib/api/request";
 import { useSessionApi } from "@/lib/api/use-session-api";
 import styles from "@/features/phenomenon/phenomenon.module.css";
-import { categoryFailureCopy, takenCategoryId } from "./category-copy";
+import { categoryFailureKey, takenCategoryId } from "./category-copy";
 
 type Category = components["schemas"]["Category"];
 
@@ -31,6 +32,8 @@ interface CategoryPickerProps {
  * taken after all, ignoring case, accents and spaces, the category that has it is chosen.
  */
 export function CategoryPicker({ id, categories, value, onChange, onCategories, disabled, invalid, errorId, ...aria }: CategoryPickerProps) {
+  const t = useTranslations("CategoryPicker");
+  const failures = useTranslations("CategoryFailure");
   const api = useSessionApi();
   const options = useMemo(() => categories.map((category) => ({ value: category.id, label: category.name })), [categories]);
 
@@ -63,8 +66,8 @@ export function CategoryPicker({ id, categories, value, onChange, onCategories, 
         value={value}
         onChange={onChange}
         onCreate={(name) => create.mutate(name)}
-        placeholder={create.isPending ? "Creating..." : "Choose a category"}
-        searchLabel="Search or create a category"
+        placeholder={create.isPending ? t("creating") : t("placeholder")}
+        searchLabel={t("searchLabel")}
         disabled={disabled || create.isPending}
         invalid={invalid || create.isError}
         aria-describedby={[aria["aria-describedby"], create.isError ? errorId : undefined].filter(Boolean).join(" ") || undefined}
@@ -72,7 +75,7 @@ export function CategoryPicker({ id, categories, value, onChange, onCategories, 
       />
       {create.isError && takenCategoryId(create.error) === undefined && (
         <span id={errorId} className={styles.errorText} role="alert">
-          {categoryFailureCopy(create.error, "The category could not be created. Try again.")}
+          {failures(categoryFailureKey(create.error, "createFailed"))}
         </span>
       )}
     </>

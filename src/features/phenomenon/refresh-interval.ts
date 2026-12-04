@@ -1,3 +1,5 @@
+import type { DefinitionT } from "@/i18n/definition-translator";
+
 // A phenomenon's refresh interval: how often its index is recomputed, in whole minutes. See
 // ADR 0015 in the system repository. The editor lets an admin type it in minutes, hours or days.
 
@@ -11,10 +13,10 @@ export const defaultRefreshIntervalMinutes = 60;
 export type IntervalUnit = "minutes" | "hours" | "days";
 
 /** Every unit, largest first, with how many minutes one of it holds. */
-export const intervalUnits: readonly { unit: IntervalUnit; minutes: number; singular: string; plural: string }[] = [
-  { unit: "days", minutes: 1440, singular: "day", plural: "days" },
-  { unit: "hours", minutes: 60, singular: "hour", plural: "hours" },
-  { unit: "minutes", minutes: 1, singular: "minute", plural: "minutes" },
+export const intervalUnits: readonly { unit: IntervalUnit; minutes: number }[] = [
+  { unit: "days", minutes: 1440 },
+  { unit: "hours", minutes: 60 },
+  { unit: "minutes", minutes: 1 },
 ];
 
 const infoOf = (unit: IntervalUnit) => intervalUnits.find((info) => info.unit === unit)!;
@@ -45,29 +47,27 @@ export function minutesOf({ amount, unit }: IntervalAmount): number {
 }
 
 /** What is wrong with an interval in minutes, or undefined when the API would accept it. */
-export function refreshIntervalIssue(minutes: number): string | undefined {
+export function refreshIntervalIssue(minutes: number, t: DefinitionT): string | undefined {
   if (Number.isNaN(minutes)) {
-    return "Enter how often to refresh the map.";
+    return t("enterRefresh");
   }
   if (!Number.isInteger(minutes)) {
-    return "Use a whole number of minutes.";
+    return t("wholeMinutes");
   }
   if (minutes < minRefreshIntervalMinutes || minutes > maxRefreshIntervalMinutes) {
-    return "Use an interval from 5 minutes to 30 days.";
+    return t("refreshRange");
   }
   return undefined;
 }
 
 /** The interval to read: "Every hour", "Every 6 hours", "Every 90 minutes". */
-export function intervalText(minutes: number): string {
+export function intervalText(minutes: number, t: DefinitionT): string {
   const { amount, unit } = amountOf(minutes);
-  const info = infoOf(unit);
-  return amount === 1 ? `Every ${info.singular}` : `Every ${amount} ${info.plural}`;
+  return t("every", { amount: amount as number, unit });
 }
 
 /** A length of time to read: "1 hour", "6 hours", "90 minutes". */
-export function durationText(minutes: number): string {
+export function durationText(minutes: number, t: DefinitionT): string {
   const { amount, unit } = amountOf(minutes);
-  const info = infoOf(unit);
-  return `${amount} ${amount === 1 ? info.singular : info.plural}`;
+  return t("duration", { amount: amount as number, unit });
 }

@@ -1,9 +1,11 @@
 "use client";
 
 import type { components } from "@quetzalsoft/phenomena-atlas-contract";
+import { useTranslations } from "next-intl";
 import { Field } from "@/components/field";
 import form from "@/components/form.module.css";
 import { NumberField } from "@/features/phenomenon/number-field";
+import type { ReportT } from "@/i18n/definition-translator";
 import type { ValueDraft } from "./report-draft";
 import styles from "./incident-report.module.css";
 
@@ -19,41 +21,43 @@ interface CharacteristicInputProps {
 }
 
 /** What the person is told about a characteristic beyond its label: its description and limits. */
-function hintOf(characteristic: Characteristic): string | undefined {
+function hintOf(characteristic: Characteristic, t: ReportT): string | undefined {
   const parts = characteristic.description ? [characteristic.description] : [];
   if (characteristic.type === "number") {
     const { minimum, maximum, integer } = characteristic;
-    const kind = integer ? "A whole number" : "A number";
+    const whole = String(integer);
     if (minimum !== undefined && maximum !== undefined) {
-      parts.push(`${kind} from ${minimum} to ${maximum}.`);
+      parts.push(t("hintRange", { whole, min: minimum, max: maximum }));
     } else if (minimum !== undefined) {
-      parts.push(`${kind}, ${minimum} or more.`);
+      parts.push(t("hintMin", { whole, min: minimum }));
     } else if (maximum !== undefined) {
-      parts.push(`${kind}, ${maximum} or less.`);
+      parts.push(t("hintMax", { whole, max: maximum }));
     } else if (integer) {
-      parts.push(`${kind}.`);
+      parts.push(t("hintWhole"));
     }
   }
   return parts.length > 0 ? parts.join(" ") : undefined;
 }
 
 function Label({ characteristic }: { characteristic: Characteristic }) {
+  const t = useTranslations("IncidentReport");
   return (
     <>
       {characteristic.label}
-      {!characteristic.required && <span className={styles.optional}> (optional)</span>}
+      {!characteristic.required && <span className={styles.optional}> {t("optional")}</span>}
     </>
   );
 }
 
 /** One field of the report form, by characteristic type. Retired characteristics never get here. */
 export function CharacteristicInput({ characteristic, value, onChange, issue, maxDate, disabled }: CharacteristicInputProps) {
-  const hint = hintOf(characteristic);
+  const t = useTranslations("IncidentReport");
+  const hint = hintOf(characteristic, t);
   const invalid = issue ? true : undefined;
 
   if (characteristic.type === "boolean") {
     // Yes or no as two radios; an optional one can also be left unanswered.
-    const choices: [string, boolean | undefined][] = [["Yes", true], ["No", false], ...(characteristic.required ? [] : [["Not stated", undefined] as [string, undefined]])];
+    const choices: [string, boolean | undefined][] = [[t("yes"), true], [t("no"), false], ...(characteristic.required ? [] : [[t("notStated"), undefined] as [string, undefined]])];
     const name = `characteristic-${characteristic.key}`;
     return (
       <fieldset className={styles.choiceField} aria-invalid={invalid} aria-describedby={issue ? `${name}-issue` : hint ? `${name}-hint` : undefined}>
@@ -109,7 +113,7 @@ export function CharacteristicInput({ characteristic, value, onChange, issue, ma
                 disabled={disabled}
                 onChange={(event) => onChange(event.target.value === "" ? undefined : event.target.value)}
               >
-                <option value="">{characteristic.required ? "Choose one" : "Not stated"}</option>
+                <option value="">{characteristic.required ? t("chooseOne") : t("notStated")}</option>
                 {characteristic.options
                   .filter((option) => !option.retired)
                   .map((option) => (

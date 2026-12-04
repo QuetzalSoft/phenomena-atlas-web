@@ -1,26 +1,29 @@
+import type messages from "@/i18n/messages/en.json";
 import { RequestFailed } from "@/lib/api/request";
 
-/** What to tell the admin when the API refuses a category change, by error code. */
-export function categoryFailureCopy(error: unknown, fallback: string): string {
+export type CategoryFailureKey = keyof typeof messages.CategoryFailure;
+
+/** Which message tells the admin why the API refused a category change, by error code. */
+export function categoryFailureKey(error: unknown, fallback: CategoryFailureKey): CategoryFailureKey {
   if (!(error instanceof RequestFailed)) {
     return fallback;
   }
   if (error.status === undefined) {
-    return "The API did not answer. Check your connection and try again.";
+    return "unreachable";
   }
   switch (error.code) {
     case "category_name_taken":
-      return "Another category already has that name. Names are compared ignoring case, accents and extra spaces.";
+      return "nameTaken";
     case "category_not_found":
-      return "This category no longer exists. Reload the page.";
+      return "notFound";
     case "category_in_use":
-      return "A phenomenon belongs to this category. Move every phenomenon to another category before deleting it.";
+      return "inUse";
     case "invalid_request":
-      return "Give the category a name of at most 100 characters, and a description of at most 500.";
+      return "invalidRequest";
     case "unauthorized":
-      return "Your session has expired.";
+      return "sessionExpired";
     case "forbidden":
-      return "You no longer have the admin role. Reload the page.";
+      return "adminRoleLost";
     default:
       return fallback;
   }

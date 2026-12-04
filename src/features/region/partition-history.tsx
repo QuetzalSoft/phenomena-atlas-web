@@ -2,6 +2,7 @@
 
 import type { components } from "@quetzalsoft/phenomena-atlas-contract";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useFormatter, useTranslations } from "next-intl";
 import Link from "next/link";
 import { parseAsInteger, useQueryState } from "nuqs";
 import { useMemo, useState } from "react";
@@ -12,7 +13,7 @@ import { call } from "@/lib/api/request";
 import { useSessionApi } from "@/lib/api/use-session-api";
 import { draftFrom, savedKey } from "./partition-draft";
 import { markColors } from "./region-colors";
-import { failureCopy } from "./region-copy";
+import { failureKey } from "./region-copy";
 import { boundsOf, regionFillLayer, RegionLayers } from "./region-layers";
 import { regionQueryKeys } from "./region-queries";
 import styles from "./regions.module.css";
@@ -20,10 +21,14 @@ import styles from "./regions.module.css";
 type PartitionVersion = components["schemas"]["PartitionVersion"];
 
 const pageSize = 50;
-const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" });
 
 /** The saved versions of the partition, newest first, and one of them on the map, read only. */
 export function PartitionHistory() {
+  const t = useTranslations("Regions");
+  const failures = useTranslations("RegionFailure");
+  const format = useFormatter();
+  const formatDate = (iso: string) => format.dateTime(new Date(iso), { dateStyle: "medium", timeStyle: "short" });
+  const authorName = (version: PartitionVersion) => authorOf(version, t);
   const api = useSessionApi();
   const [selectedNumber, setSelectedNumber] = useQueryState("version", parseAsInteger.withOptions({ history: "push" }));
   const [hovered, setHovered] = useState<string>();
@@ -68,7 +73,7 @@ export function PartitionHistory() {
   if (error) {
     return (
       <p className={styles.loadError} role="alert">
-        {failureCopy(error, "The version history could not be loaded. Reload the page to try again.")}
+        {failures(failureKey(error, "historyLoadFailed"))}
       </p>
     );
   }
@@ -103,24 +108,24 @@ export function PartitionHistory() {
             />
           </AtlasMapLazy>
         ) : (
-          <p className={styles.mapLoading}>Loading the version...</p>
+          <p className={styles.mapLoading}>{t("loadingVersion")}</p>
         )}
         {hoveredRegion && (
           <div className={styles.hoverCard} aria-hidden>
             <strong>{hoveredRegion.name}</strong>
             <span>
-              Id {hoveredRegion.id} · population {hoveredRegion.population.toLocaleString("en")}
+              {t("hoverFacts", { id: hoveredRegion.id ?? "", population: format.number(hoveredRegion.population) })}
             </span>
           </div>
         )}
       </div>
 
-      <aside className={styles.panel} aria-label="Versions">
-        {summary && <VersionSummary version={summary} />}
+      <aside className={styles.panel} aria-label={t("versions")}>
+        {summary && <VersionSummary version={summary} formatDate={formatDate} authorName={authorName} />}
         <section className={styles.card}>
-          <h2 className={styles.cardTitle}>Versions</h2>
+          <h2 className={styles.cardTitle}>{t("versions")}</h2>
           {versions.isPending ? (
-            <p className={styles.muted}>Loading...</p>
+            <p className={styles.muted}>{t("loading")}</p>
           ) : (
             <ul className={styles.versions}>
               {items.map((version) => (
@@ -134,9 +139,9 @@ export function PartitionHistory() {
                       void setSelectedNumber(version.number);
                     }}
                   >
-                    <strong>Version {version.number}</strong>
+                    <strong>{t("version", { number: version.number })}</strong>
                     <span className={styles.muted}>
-                      {dateFormat.format(new Date(version.createdAt))} · {authorOf(version)}
+                      {formatDate(version.createdAt)} · {authorName(version)}
                     </span>
                   </a>
                 </li>
@@ -145,50 +150,53 @@ export function PartitionHistory() {
           )}
           {versions.hasNextPage && (
             <button type="button" className={ui.button} onClick={() => void versions.fetchNextPage()} disabled={versions.isFetchingNextPage}>
-              {versions.isFetchingNextPage ? "Loading..." : "Older versions"}
+              {versions.isFetchingNextPage ? t("loading") : t("olderVersions")}
             </button>
           )}
         </section>
         <Link href="/admin/regions" className={styles.historyLink}>
-          Back to the editor
+          {t("backToEditor")}
         </Link>
       </aside>
     </div>
   );
 }
 
-function VersionSummary({ version }: { version: PartitionVersion }) {
+type Translate = ReturnType<typeof useTranslations<"Regions">>;
+
+function VersionSummary({
+  version,
+  formatDate,
+  authorName,
+}: {
+  version: PartitionVersion;
+  formatDate: (iso: string) => string;
+  authorName: (version: PartitionVersion) => string;
+}) {
+  const t = useTranslations("Regions");
   return (
     <section className={styles.card} data-testid="version-summary">
-      <h2 className={styles.cardTitle}>Version {version.number}</h2>
+      <h2 className={styles.cardTitle}>{t("version", { number: version.number })}</h2>
+      <p className={styles.muted}>{t("savedBy", { date: formatDate(version.createdAt), author: authorName(version) })}</p>
       <p className={styles.muted}>
-        Saved {dateFormat.format(new Date(version.createdAt))} by {authorOf(version)}.
-      </p>
-      <p className={styles.muted}>
-        {count(version.added.length, "region")} added, {version.changed.length} changed, {version.retired.length} retired.
+        {t("counts", { added: version.added.length, changed: version.changed.length, retired: version.retired.length })}
       </p>
       <ul className={styles.legend}>
         <li>
-          <span className={styles.swatch} style={{ background: markColors.added }} /> Added
+          <span className={styles.swatch} style={{ background: markColors.added }} /> {t("added")}
         </li>
         <li>
-          <span className={styles.swatch} style={{ background: markColors.changed }} /> Changed
+          <span className={styles.swatch} style={{ background: markColors.changed }} /> {t("changed")}
         </li>
       </ul>
-      {version.retired.length > 0 && (
-        <p className={styles.hint}>Retired: {version.retired.join(", ")}</p>
-      )}
+      {version.retired.length > 0 && <p className={styles.hint}>{t("retiredList", { ids: version.retired.join(", ") })}</p>}
     </section>
   );
 }
 
-function authorOf(version: PartitionVersion): string {
+function authorOf(version: PartitionVersion, t: Translate): string {
   if (!version.author) {
-    return "the initial load";
+    return t("initialLoad");
   }
-  return version.author.name ?? version.author.username ?? "an admin";
-}
-
-function count(n: number, noun: string): string {
-  return `${n} ${n === 1 ? noun : `${noun}s`}`;
+  return version.author.name ?? version.author.username ?? t("anAdmin");
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { t } from "@/i18n/test-translator";
 import { indexColorStopsIssue, newScale, reversed, stopItemsOf, stopsOf, withStopAdded } from "./index-color-stops";
 
 const values = (items: { value: number | undefined }[]) => items.map((item) => item.value);
@@ -27,10 +28,10 @@ describe("index color stops in the editor", () => {
   });
 
   it("are needed once published, and must be complete and monotonic", () => {
-    expect(indexColorStopsIssue(null, "draft")).toBeUndefined();
-    expect(indexColorStopsIssue(null, "published")).toMatch(/needs one/);
-    expect(indexColorStopsIssue([0, Number.NaN], "draft")).toMatch(/number/);
-    expect(indexColorStopsIssue([0, 10, 5], "draft")).toMatch(/greater/);
-    expect(indexColorStopsIssue([10, 0], "published")).toBeUndefined();
+    expect(indexColorStopsIssue(null, "draft", t)).toBeUndefined();
+    expect(indexColorStopsIssue(null, "published", t)).toMatch(/needs one/);
+    expect(indexColorStopsIssue([0, Number.NaN], "draft", t)).toMatch(/number/);
+    expect(indexColorStopsIssue([0, 10, 5], "draft", t)).toMatch(/greater/);
+    expect(indexColorStopsIssue([10, 0], "published", t)).toBeUndefined();
   });
 });

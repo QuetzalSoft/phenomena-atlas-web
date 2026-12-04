@@ -4,6 +4,7 @@ import type { components } from "@quetzalsoft/phenomena-atlas-contract";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { FeatureCollection, MultiPolygon } from "geojson";
 import type { FilterSpecification } from "maplibre-gl";
+import { useTranslations } from "next-intl";
 import { parseAsInteger, useQueryStates } from "nuqs";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Layer, type MapLayerMouseEvent, NavigationControl, Popup, Source } from "react-map-gl/maplibre";
@@ -48,6 +49,7 @@ interface Hover {
  * under the map goes back through the index's past computations (ADR 0023).
  */
 export function IndexMap() {
+  const t = useTranslations("Map");
   const [selection, setSelection] = useQueryStates(
     { category: parseAsInteger, phenomenon: parseAsInteger, at: parseAsInteger },
     { history: "replace" },
@@ -148,19 +150,19 @@ export function IndexMap() {
     const notLoaded = partition.error instanceof RequestFailed && partition.error.code === "partition_not_loaded";
     return (
       <p className={styles.problem} role="alert">
-        {notLoaded ? "The atlas has no regions yet. Once an admin loads them, the map appears here." : "The map could not be loaded. Reload the page to try again."}
+        {notLoaded ? t("notLoaded") : t("loadFailed")}
       </p>
     );
   }
   if (categories.isError || phenomena.isError) {
     return (
       <p className={styles.problem} role="alert">
-        The phenomena could not be loaded. Reload the page to try again.
+        {t("phenomenaFailed")}
       </p>
     );
   }
   if (!partition.data || !categories.data || !phenomena.data) {
-    return <p className={styles.loading}>Loading the map...</p>;
+    return <p className={styles.loading}>{t("loading")}</p>;
   }
 
   return (
@@ -174,7 +176,7 @@ export function IndexMap() {
           onPhenomenon={(id) => void setSelection({ category: group.category.id, phenomenon: id, at: null })}
         />
       ) : (
-        <p className={styles.lead}>No phenomenon is published yet. Once an admin publishes one, its map appears here.</p>
+        <p className={styles.lead}>{t("nonePublished")}</p>
       )}
       <IndexMapView
         partition={partition.data}
@@ -201,12 +203,13 @@ interface LayerPickerProps {
 
 /** The category, then one of its phenomena: the layer the map shows. */
 function LayerPicker({ layers, category, phenomenon, onCategory, onPhenomenon }: LayerPickerProps) {
+  const t = useTranslations("Map");
   const phenomena = layers.find((layer) => layer.category.id === category.id)?.phenomena ?? [];
   return (
     <>
       <div className={styles.controls}>
         <div className={styles.control}>
-          <label htmlFor="map-category" className={styles.controlLabel}>Category</label>
+          <label htmlFor="map-category" className={styles.controlLabel}>{t("category")}</label>
           <select id="map-category" className={styles.select} value={category.id} onChange={(event) => onCategory(Number(event.target.value))} data-testid="map-category">
             {layers.map((layer) => (
               <option key={layer.category.id} value={layer.category.id}>
@@ -216,7 +219,7 @@ function LayerPicker({ layers, category, phenomenon, onCategory, onPhenomenon }:
           </select>
         </div>
         <div className={styles.control}>
-          <span id="map-phenomenon-label" className={styles.controlLabel}>Phenomenon</span>
+          <span id="map-phenomenon-label" className={styles.controlLabel}>{t("phenomenon")}</span>
           <div className={styles.chips} role="radiogroup" aria-labelledby="map-phenomenon-label" data-testid="map-phenomena">
             {phenomena.map((candidate) => (
               <label key={candidate.id} className={styles.chip}>
@@ -244,6 +247,7 @@ interface IndexMapViewProps {
 }
 
 function IndexMapView({ partition, municipalities, phenomenon, index, indexState, past }: IndexMapViewProps) {
+  const t = useTranslations("Map");
   const [hover, setHover] = useState<Hover>();
   const stops = phenomenon?.indexColorStops ?? null;
 
@@ -275,11 +279,11 @@ function IndexMapView({ partition, municipalities, phenomenon, index, indexState
 
   let note: string | undefined;
   if (phenomenon && !stops) {
-    note = "This map has no colour scale yet.";
+    note = t("noScale");
   } else if (indexState === "failed") {
-    note = "The index could not be loaded. It will be tried again shortly.";
+    note = t("indexFailed");
   } else if (index === null) {
-    note = "The index has not been computed yet.";
+    note = t("notComputed");
   }
 
   const hovered = hover && data.features.find((feature) => feature.properties?.id === hover.regionId)?.properties;
@@ -336,7 +340,7 @@ function IndexMapView({ partition, municipalities, phenomenon, index, indexState
                     style={{ background: stops ? indexColor(stops, hovered.value as number | null) : noIndexColor }}
                     aria-hidden="true"
                   />
-                  {hovered.value === null ? "No index" : `Index ${formatIndex(hovered.value as number)}`}
+                  {hovered.value === null ? t("noIndex") : t("indexValue", { value: formatIndex(hovered.value as number) })}
                 </span>
               )}
             </div>

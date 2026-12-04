@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import styles from "./incident-report.module.css";
 
 /**
@@ -5,6 +6,7 @@ import styles from "./incident-report.module.css";
  * a report cannot be edited or withdrawn once filed and counts toward a public map.
  */
 export function ResponsibleUseNotice({ id }: { id?: string }) {
+  const t = useTranslations("IncidentReport");
   return (
     <div id={id} className={styles.responsible} role="note" data-testid="responsible-use">
       <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden>
@@ -13,10 +15,8 @@ export function ResponsibleUseNotice({ id }: { id?: string }) {
         <circle cx="10" cy="14.6" r="0.95" fill="currentColor" />
       </svg>
       <div>
-        <p className={styles.responsibleTitle}>Please use reports responsibly</p>
-        <p>
-          Every report counts toward a public map that people rely on. File only incidents that really happened, as accurately as you can, and only once.
-        </p>
+        <p className={styles.responsibleTitle}>{t("responsibleTitle")}</p>
+        <p>{t("responsibleBody")}</p>
       </div>
     </div>
   );

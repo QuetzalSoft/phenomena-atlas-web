@@ -2,6 +2,7 @@
 
 import type { components } from "@quetzalsoft/phenomena-atlas-contract";
 import { useMutation } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { parseAsInteger, useQueryState } from "nuqs";
 import { useMemo, useState } from "react";
@@ -15,7 +16,7 @@ import { useSessionApi } from "@/lib/api/use-session-api";
 import { CharacteristicInput } from "./characteristic-input";
 import { ConfirmReportDialog } from "./confirm-report-dialog";
 import { ReportCard } from "./report-card";
-import { failureCopy } from "./report-copy";
+import { failureKey } from "./report-copy";
 import { ResponsibleUseNotice } from "./responsible-use";
 import { activeCharacteristics, bodyOf, emptyDraft, findIssues, type ReportDraft, today, type ValueDraft } from "./report-draft";
 import styles from "./incident-report.module.css";
@@ -25,6 +26,7 @@ type Report = components["schemas"]["IncidentReport"];
 
 /** Anyone signed in picks a published phenomenon and files a report about it. */
 export function ReportForm({ phenomena }: { phenomena: Phenomenon[] }) {
+  const t = useTranslations("IncidentReport");
   const [phenomenonId, setPhenomenonId] = useQueryState("phenomenon", parseAsInteger.withOptions({ history: "replace" }));
   const phenomenon = phenomena.find((candidate) => candidate.id === phenomenonId);
 
@@ -32,8 +34,8 @@ export function ReportForm({ phenomena }: { phenomena: Phenomenon[] }) {
     <div className={styles.sections}>
       <ResponsibleUseNotice />
       <section className={styles.card} aria-labelledby="phenomenon-title">
-        <h2 id="phenomenon-title" className={styles.cardTitle}>Phenomenon</h2>
-        <Field label="What do you want to report?" hint={phenomenon?.description || undefined}>
+        <h2 id="phenomenon-title" className={styles.cardTitle}>{t("phenomenon")}</h2>
+        <Field label={t("whatToReport")} hint={phenomenon?.description || undefined}>
           {(field) => (
             <select
               {...field}
@@ -42,7 +44,7 @@ export function ReportForm({ phenomena }: { phenomena: Phenomenon[] }) {
               onChange={(event) => void setPhenomenonId(event.target.value === "" ? null : Number(event.target.value))}
               data-testid="phenomenon-select"
             >
-              <option value="">Choose a phenomenon</option>
+              <option value="">{t("choosePhenomenon")}</option>
               {phenomena.map((candidate) => (
                 <option key={candidate.id} value={candidate.id}>
                   {candidate.name}
@@ -59,6 +61,10 @@ export function ReportForm({ phenomena }: { phenomena: Phenomenon[] }) {
 }
 
 function ReportFields({ phenomenon }: { phenomenon: Phenomenon }) {
+  const t = useTranslations("IncidentReport");
+  const failures = useTranslations("IncidentFailure");
+  const regionT = useTranslations("Regions");
+  const regionFailures = useTranslations("RegionFailure");
   const api = useSessionApi();
   const { municipalities, partition } = useRegions();
   const [draft, setDraft] = useState<ReportDraft>(emptyDraft);
@@ -71,7 +77,7 @@ function ReportFields({ phenomenon }: { phenomenon: Phenomenon }) {
 
   const characteristics = useMemo(() => activeCharacteristics(phenomenon.characteristics), [phenomenon]);
   const maxDate = today();
-  const allIssues = useMemo(() => findIssues(draft, phenomenon.characteristics, maxDate), [draft, phenomenon, maxDate]);
+  const allIssues = useMemo(() => findIssues(draft, phenomenon.characteristics, t, maxDate), [draft, phenomenon, maxDate, t]);
   const issues = triedToFile ? allIssues : new Map<string, string>();
   const issueAt = (path: string) => issues.get(path) ?? (refusal?.path === path ? refusal.text : undefined);
 
@@ -99,7 +105,7 @@ function ReportFields({ phenomenon }: { phenomenon: Phenomenon }) {
     onError: (error) => {
       const failure = error instanceof RequestFailed ? error : new RequestFailed(undefined, undefined);
       const path = failure.details?.path;
-      setRefusal({ text: failureCopy(failure, "The report could not be filed. Try again."), path: typeof path === "string" ? path : undefined, expired: failure.status === 401 });
+      setRefusal({ text: failures(failureKey(failure, "fileFailed")), path: typeof path === "string" ? path : undefined, expired: failure.status === 401 });
     },
   });
 
@@ -132,16 +138,16 @@ function ReportFields({ phenomenon }: { phenomenon: Phenomenon }) {
             <circle cx="11" cy="11" r="10" fill="none" stroke="currentColor" strokeWidth="1.8" />
             <path d="m6.5 11.5 3 3 6-6.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-          Report filed
+          {t("filedTitle")}
         </h2>
-        <p className={styles.muted}>Thank you. It counts toward the map of {phenomenon.name} from now on. Reports cannot be edited or withdrawn.</p>
+        <p className={styles.muted}>{t("thanks", { name: phenomenon.name })}</p>
         <ReportCard report={filed} characteristics={phenomenon.characteristics} as="article" />
         <div className={styles.actions}>
           <button type="button" className={`${ui.button} ${form.primary}`} onClick={startAnother}>
-            File another report
+            {t("another")}
           </button>
           <Link href="/reports/mine" className={ui.button}>
-            See my reports
+            {t("seeMine")}
           </Link>
         </div>
       </section>
@@ -153,7 +159,7 @@ function ReportFields({ phenomenon }: { phenomenon: Phenomenon }) {
   if (partition.data) {
     regionControl = (
       <>
-        <Field label="Region" hint="Search by the name of the neighbourhood or area." issue={issueAt("/regionId")}>
+        <Field label={t("region")} hint={t("regionHint")} issue={issueAt("/regionId")}>
           {(field) => (
             <RegionSelect
               {...field}
@@ -172,11 +178,11 @@ function ReportFields({ phenomenon }: { phenomenon: Phenomenon }) {
   } else if (partition.isError) {
     regionControl = (
       <p className={form.errorText} role="alert">
-        The regions could not be loaded. Reload the page to try again.
+        {regionFailures("regionsLoadFailed")}
       </p>
     );
   } else {
-    regionControl = <p className={styles.muted}>Loading the regions...</p>;
+    regionControl = <p className={styles.muted}>{regionT("loadingRegions")}</p>;
   }
 
   return (
@@ -187,19 +193,19 @@ function ReportFields({ phenomenon }: { phenomenon: Phenomenon }) {
         event.preventDefault();
         tryToFile();
       }}
-      aria-label={`Report about ${phenomenon.name}`}
+      aria-label={t("formLabel", { name: phenomenon.name })}
     >
       <section className={styles.card} aria-labelledby="where-title">
-        <h2 id="where-title" className={styles.cardTitle}>Where and when</h2>
+        <h2 id="where-title" className={styles.cardTitle}>{t("whereTitle")}</h2>
         <p className={styles.privacy}>
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
             <path d="M8 1.5 2.5 3.8v3.6c0 3.3 2.3 6.1 5.5 7.1 3.2-1 5.5-3.8 5.5-7.1V3.8L8 1.5Z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
           </svg>
-          <span>To keep you anonymous, a report records the region where it happened, never an exact place. Analysts read reports without the name of who filed them.</span>
+          <span>{t("privacy")}</span>
         </p>
         {regionControl}
         <div className={styles.grid}>
-          <Field label="Day it happened" issue={issueAt("/occurredOn")}>
+          <Field label={t("day")} issue={issueAt("/occurredOn")}>
             {(field) => (
               <input
                 {...field}
@@ -217,14 +223,14 @@ function ReportFields({ phenomenon }: { phenomenon: Phenomenon }) {
       </section>
 
       <section className={styles.card} aria-labelledby="what-title">
-        <h2 id="what-title" className={styles.cardTitle}>What happened</h2>
+        <h2 id="what-title" className={styles.cardTitle}>{t("whatTitle")}</h2>
         <Field
           label={
             <>
-              Description<span className={styles.optional}> (optional)</span>
+              {t("description")}<span className={styles.optional}> {t("optional")}</span>
             </>
           }
-          hint="In your own words. Leave out names and anything else that identifies a person."
+          hint={t("descriptionHint")}
           issue={issueAt("/description")}
         >
           {(field) => (
@@ -261,17 +267,15 @@ function ReportFields({ phenomenon }: { phenomenon: Phenomenon }) {
         {refusal ? (
           <div className={styles.message} role="alert" data-testid="report-message">
             <p>{refusal.text}</p>
-            {refusal.expired && <SignInLink label="Sign in again" />}
+            {refusal.expired && <SignInLink label={t("signInAgain")} />}
           </div>
         ) : (
           <p>
-            {issues.size > 0
-              ? `${issues.size === 1 ? "One thing needs" : `${issues.size} things need`} fixing before filing.`
-              : "Once filed, a report cannot be edited or withdrawn."}
+            {issues.size > 0 ? t("fixing", { count: issues.size }) : t("onceFiled")}
           </p>
         )}
         <button type="submit" className={`${ui.button} ${form.primary}`} disabled={busy || issues.size > 0}>
-          {busy ? "Filing..." : "File report"}
+          {busy ? t("filing") : t("fileReport")}
         </button>
       </div>
       <ConfirmReportDialog

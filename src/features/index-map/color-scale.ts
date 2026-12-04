@@ -1,3 +1,4 @@
+import type { DefinitionT } from "@/i18n/definition-translator";
 import type { ExpressionSpecification } from "maplibre-gl";
 
 // How a phenomenon's index becomes a colour on its map. The admin sets the stops; the colours
@@ -135,16 +136,16 @@ export function rampGradient(direction = "to right"): string {
 }
 
 /** What is wrong with a list of stops, or undefined when the API would accept it. */
-export function colorStopsIssue(stops: readonly (number | undefined)[]): string | undefined {
+export function colorStopsIssue(stops: readonly (number | undefined)[], t: DefinitionT): string | undefined {
   if (stops.length < minColorStops || stops.length > maxColorStops) {
-    return `Use from ${minColorStops} to ${maxColorStops} stops.`;
+    return t("stopsCount", { min: minColorStops, max: maxColorStops });
   }
   if (stops.some((stop) => stop === undefined || !Number.isFinite(stop))) {
-    return "Enter a number in every stop.";
+    return t("stopsNumber");
   }
   const steps = (stops as number[]).slice(1).map((stop, index) => stop - (stops[index] as number));
   if (!steps.every((step) => step > 0) && !steps.every((step) => step < 0)) {
-    return "Each stop must be greater than the one before, or each smaller.";
+    return t("stopsOrder");
   }
   return undefined;
 }

@@ -1,6 +1,7 @@
 // Smoothing a phenomenon's index: how fast it forgets old reports, and the value a region
 // drifts towards while nothing is reported. See ADR 0021 and ADR 0024 in the system repository.
 
+import type { DefinitionT } from "@/i18n/definition-translator";
 import type { components } from "@quetzalsoft/phenomena-atlas-contract";
 import { amountOf, durationText, type IntervalAmount, intervalText, minutesOf } from "./refresh-interval";
 
@@ -37,34 +38,32 @@ export function indexSmoothingOf({ enabled, halfLife, rest }: SmoothingDraft): I
 }
 
 /** What is wrong with a half-life in minutes, or undefined when the API would accept it. */
-export function halfLifeIssue(minutes: number): string | undefined {
+export function halfLifeIssue(minutes: number, t: DefinitionT): string | undefined {
   if (Number.isNaN(minutes)) {
-    return "Enter how long an old value takes to lose half its weight.";
+    return t("enterHalfLife");
   }
   if (!Number.isInteger(minutes)) {
-    return "Use a whole number of minutes.";
+    return t("wholeMinutes");
   }
   if (minutes < minHalfLifeMinutes || minutes > maxHalfLifeMinutes) {
-    return "Use a half-life from 1 minute to 365 days.";
+    return t("halfLifeRange");
   }
   return undefined;
 }
 
 /** What is wrong with a rest value, or undefined when the API would accept it. */
-export function restValueIssue(rest: number): string | undefined {
-  return Number.isFinite(rest) ? undefined : "Enter the value a region drifts to while nothing is reported.";
+export function restValueIssue(rest: number, t: DefinitionT): string | undefined {
+  return Number.isFinite(rest) ? undefined : t("enterRest");
 }
-
-const restFormat = new Intl.NumberFormat("en", { maximumFractionDigits: 6 });
 
 /**
  * How smoothing behaves, to read: "With no new reports, a region's index moves halfway to 0
  * every hour. A report filed 1 hour ago weighs half as much as one filed now."
  */
-export function smoothingText({ halfLifeMinutes, restValue }: IndexSmoothing): string {
-  const every = intervalText(halfLifeMinutes).toLowerCase();
-  return (
-    `With no new reports, a region's index moves halfway to ${restFormat.format(restValue)} ${every}. ` +
-    `A report filed ${durationText(halfLifeMinutes)} ago weighs half as much as one filed now.`
-  );
+export function smoothingText({ halfLifeMinutes, restValue }: IndexSmoothing, t: DefinitionT, formatRest: (value: number) => string): string {
+  return t("smoothing", {
+    rest: formatRest(restValue),
+    every: intervalText(halfLifeMinutes, t).toLowerCase(),
+    duration: durationText(halfLifeMinutes, t),
+  });
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useRef, type ReactNode } from "react";
 import styles from "./account.module.css";
 
@@ -8,6 +9,7 @@ import styles from "./account.module.css";
  * focus, closes on Escape and returns focus to the button on its own.
  */
 export function RolesDialog({ children }: { children: ReactNode }) {
+  const t = useTranslations("Roles");
   const dialog = useRef<HTMLDialogElement>(null);
 
   return (
@@ -15,9 +17,9 @@ export function RolesDialog({ children }: { children: ReactNode }) {
       <button
         type="button"
         className={styles.infoButton}
-        aria-label="About roles"
+        aria-label={t("aboutRoles")}
         aria-haspopup="dialog"
-        title="About roles"
+        title={t("aboutRoles")}
         onClick={() => dialog.current?.showModal()}
       >
         <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden>
@@ -36,11 +38,11 @@ export function RolesDialog({ children }: { children: ReactNode }) {
       >
         <div className={styles.dialogBody}>
           <header className={styles.dialogHeader}>
-            <h2 id="roles-dialog-title" className={styles.sectionTitle}>Roles</h2>
+            <h2 id="roles-dialog-title" className={styles.sectionTitle}>{t("dialogTitle")}</h2>
             <button
               type="button"
               className={styles.dialogClose}
-              aria-label="Close"
+              aria-label={t("close")}
               onClick={() => dialog.current?.close()}
             >
               <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden>

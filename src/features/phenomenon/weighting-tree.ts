@@ -1,3 +1,4 @@
+import type { DefinitionT } from "@/i18n/definition-translator";
 import type { components } from "@quetzalsoft/phenomena-atlas-contract";
 
 export type WeightingExpression = components["schemas"]["WeightingExpression"];
@@ -15,21 +16,23 @@ export const rootPath: NodePath = "/weightingFunction";
 
 export const blank: WeightingExpression = { kind: "blank" };
 
-export const operatorInfo: Record<WeightingOperator, { label: string; symbol: string }> = {
-  add: { label: "Add", symbol: "+" },
-  subtract: { label: "Subtract", symbol: "−" },
-  multiply: { label: "Multiply", symbol: "×" },
-  divide: { label: "Divide", symbol: "÷" },
+/** The symbol of each operator. Its name, which is a message, is `operator.<key>` in the Definition messages. */
+export const operatorInfo: Record<WeightingOperator, { symbol: string }> = {
+  add: { symbol: "+" },
+  subtract: { symbol: "−" },
+  multiply: { symbol: "×" },
+  divide: { symbol: "÷" },
 };
 
 export const operators = Object.keys(operatorInfo) as WeightingOperator[];
 
-export const aggregateInfo: Record<AggregateFunction, { label: string; needsCharacteristic: boolean }> = {
-  count: { label: "Number of reports", needsCharacteristic: false },
-  sum: { label: "Sum", needsCharacteristic: true },
-  mean: { label: "Mean", needsCharacteristic: true },
-  min: { label: "Minimum", needsCharacteristic: true },
-  max: { label: "Maximum", needsCharacteristic: true },
+/** Whether each aggregate works on one characteristic. Its name is `aggregate.<key>` in the Definition messages. */
+export const aggregateInfo: Record<AggregateFunction, { needsCharacteristic: boolean }> = {
+  count: { needsCharacteristic: false },
+  sum: { needsCharacteristic: true },
+  mean: { needsCharacteristic: true },
+  min: { needsCharacteristic: true },
+  max: { needsCharacteristic: true },
 };
 
 export const aggregateFunctions = Object.keys(aggregateInfo) as AggregateFunction[];
@@ -128,7 +131,7 @@ const precedence: Record<WeightingOperator, number> = { add: 1, subtract: 1, mul
  * parentheses its tree needs. Used where a fraction cannot be drawn, such as an accessible
  * name.
  */
-export function formulaText(tree: WeightingExpression, labelOf: (key: string) => string): string {
+export function formulaText(tree: WeightingExpression, labelOf: (key: string) => string, t: DefinitionT): string {
   const text = (node: WeightingExpression): string => {
     switch (node.kind) {
       case "blank":
@@ -136,9 +139,9 @@ export function formulaText(tree: WeightingExpression, labelOf: (key: string) =>
       case "number":
         return formatNumber(node.value);
       case "population":
-        return "Population";
+        return t("population");
       case "aggregate":
-        return aggregateText(node, labelOf);
+        return aggregateText(node, labelOf, t);
       case "operation": {
         const left = needsParentheses(node, "left") ? `(${text(node.left)})` : text(node.left);
         const right = needsParentheses(node, "right") ? `(${text(node.right)})` : text(node.right);
@@ -149,12 +152,12 @@ export function formulaText(tree: WeightingExpression, labelOf: (key: string) =>
   return text(tree);
 }
 
-export function aggregateText(node: Extract<WeightingExpression, { kind: "aggregate" }>, labelOf: (key: string) => string): string {
+export function aggregateText(node: Extract<WeightingExpression, { kind: "aggregate" }>, labelOf: (key: string) => string, t: DefinitionT): string {
   if (node.function === "count") {
-    return aggregateInfo.count.label;
+    return t("aggregate.count");
   }
   const of = node.characteristicKey === undefined ? "?" : labelOf(node.characteristicKey);
-  return `${aggregateInfo[node.function].label} of ${of}`;
+  return t("aggregateOf", { function: t(`aggregate.${node.function}`), of });
 }
 
 /**

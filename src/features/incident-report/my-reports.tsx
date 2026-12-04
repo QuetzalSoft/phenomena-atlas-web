@@ -2,6 +2,7 @@
 
 import type { components } from "@quetzalsoft/phenomena-atlas-contract";
 import { useInfiniteQuery } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { parseAsInteger, useQueryState } from "nuqs";
 import { Field } from "@/components/field";
@@ -10,7 +11,7 @@ import ui from "@/components/ui.module.css";
 import { call } from "@/lib/api/request";
 import { useSessionApi } from "@/lib/api/use-session-api";
 import { ReportCard } from "./report-card";
-import { failureCopy } from "./report-copy";
+import { failureKey } from "./report-copy";
 import styles from "./incident-report.module.css";
 
 type Phenomenon = components["schemas"]["Phenomenon"];
@@ -19,6 +20,8 @@ const pageSize = 20;
 
 /** The reports the signed-in person filed, most recent first. */
 export function MyReports({ phenomena }: { phenomena: Phenomenon[] }) {
+  const t = useTranslations("IncidentReport");
+  const failures = useTranslations("IncidentFailure");
   const api = useSessionApi();
   const [phenomenonId, setPhenomenonId] = useQueryState("phenomenon", parseAsInteger.withOptions({ history: "replace" }));
   const definitions = new Map(phenomena.map((phenomenon) => [phenomenon.id, phenomenon.characteristics]));
@@ -38,19 +41,19 @@ export function MyReports({ phenomena }: { phenomena: Phenomenon[] }) {
 
   let content;
   if (reports.isPending) {
-    content = <p className={styles.emptyState}>Loading your reports...</p>;
+    content = <p className={styles.emptyState}>{t("minePending")}</p>;
   } else if (reports.isError) {
     content = (
       <p className={`${styles.emptyState} ${form.errorText}`} role="alert">
-        {failureCopy(reports.error, "Your reports could not be loaded. Reload the page to try again.")}
+        {failures(failureKey(reports.error, "loadFailed"))}
       </p>
     );
   } else if (items.length === 0) {
     content = (
       <div className={styles.card}>
         <p className={styles.emptyState}>
-          {phenomenonId === null ? "You have not filed any reports yet." : "You have not filed any reports about this phenomenon."}{" "}
-          <Link href={phenomenonId === null ? "/reports/new" : `/reports/new?phenomenon=${phenomenonId}`}>File a report</Link>
+          {phenomenonId === null ? t("mineNone") : t("mineNoneFor")}{" "}
+          <Link href={phenomenonId === null ? "/reports/new" : `/reports/new?phenomenon=${phenomenonId}`}>{t("fileLink")}</Link>
         </p>
       </div>
     );
@@ -65,7 +68,7 @@ export function MyReports({ phenomena }: { phenomena: Phenomenon[] }) {
         {reports.hasNextPage && (
           <div className={styles.more}>
             <button type="button" className={ui.button} onClick={() => void reports.fetchNextPage()} disabled={reports.isFetchingNextPage}>
-              {reports.isFetchingNextPage ? "Loading..." : "Show more"}
+              {reports.isFetchingNextPage ? t("loading") : t("showMore")}
             </button>
           </div>
         )}
@@ -76,7 +79,7 @@ export function MyReports({ phenomena }: { phenomena: Phenomenon[] }) {
   return (
     <>
       <div className={styles.toolbar}>
-        <Field label="Phenomenon" className={styles.filter}>
+        <Field label={t("phenomenon")} className={styles.filter}>
           {(field) => (
             <select
               {...field}
@@ -84,7 +87,7 @@ export function MyReports({ phenomena }: { phenomena: Phenomenon[] }) {
               value={phenomenonId ?? ""}
               onChange={(event) => void setPhenomenonId(event.target.value === "" ? null : Number(event.target.value))}
             >
-              <option value="">All phenomena</option>
+              <option value="">{t("allPhenomena")}</option>
               {phenomena.map((phenomenon) => (
                 <option key={phenomenon.id} value={phenomenon.id}>
                   {phenomenon.name}
@@ -94,7 +97,7 @@ export function MyReports({ phenomena }: { phenomena: Phenomenon[] }) {
           )}
         </Field>
         <Link href={phenomenonId === null ? "/reports/new" : `/reports/new?phenomenon=${phenomenonId}`} className={`${ui.button} ${form.primary}`}>
-          File a report
+          {t("fileLink")}
         </Link>
       </div>
       <div className={styles.sections}>{content}</div>

@@ -106,6 +106,9 @@ test("files a report about a region chosen by name, and lists it among the perso
   const [phenomenon] = await seed(genderViolence);
   await signIn(page, `/reports/new?phenomenon=${phenomenon!.id}`);
 
+  // The form is interactive once the regions have loaded: before that, hydration could reset what is typed.
+  await expect(regionSelect(page).getByRole("button")).toBeVisible();
+
   // Trying to file an empty form points at every missing answer.
   await page.getByLabel("Day it happened").fill("");
   await fileButton(page).click();
