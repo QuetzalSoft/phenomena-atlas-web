@@ -545,6 +545,27 @@ select.input {
   min-width: 0;
 }
 
+.readOnlyField {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.readOnlyInput {
+  flex: 1;
+  background: var(--neutral-bg);
+}
+
+.readOnlyInput:hover {
+  border-color: var(--border);
+}
+
+.fieldHint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
 .formActions {
   display: flex;
   gap: 8px;

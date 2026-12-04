@@ -11,6 +11,8 @@ export function profileFailureCopy(error: RequestFailed): string {
   switch (error.code) {
     case "email_already_in_use":
       return "Another account already uses that email. Use a different one.";
+    case "email_change_needs_confirmation":
+      return "Your email changes through \"Change email\", which confirms the new address first. Nothing was changed.";
     case "invalid_account_details":
     case "invalid_request":
       return "The details were not accepted. Check the names and the email, and try again.";

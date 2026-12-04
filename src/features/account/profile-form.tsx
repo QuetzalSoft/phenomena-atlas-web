@@ -10,6 +10,7 @@ import styles from "./account.module.css";
 
 type Account = components["schemas"]["Account"];
 type ProfileValues = components["schemas"]["AccountProfile"];
+type NameValues = components["schemas"]["MyProfile"];
 
 const noSubscription = () => () => {};
 
@@ -26,21 +27,41 @@ function useHydrated(): boolean {
   );
 }
 
-interface ProfileFormProps {
+interface CommonProps {
   account: Account;
-  /**
-   * Writes the details and answers the account as the API saved it. Throws RequestFailed when
-   * the API refuses or cannot be reached.
-   */
-  save: (values: ProfileValues) => Promise<Account>;
   /** Called after a successful save, such as to close the form. */
   onSaved?: () => void;
   onCancel?: () => void;
   testId?: string;
 }
 
-/** First name, last name and email, saved together: either all of them change or none does. */
-export function ProfileForm({ account, save, onSaved, onCancel, testId }: ProfileFormProps) {
+/**
+ * `save` writes the details and answers the account as the API saved it. It throws
+ * RequestFailed when the API refuses or cannot be reached.
+ */
+type ProfileFormProps = CommonProps &
+  (
+    | {
+        /**
+         * Where the person changes their own email, instead of in this form: Keycloak keeps the
+         * old address until the new one is confirmed. Only the names are saved here.
+         */
+        changeEmailHref: string;
+        save: (values: NameValues) => Promise<Account>;
+      }
+    | {
+        /** An admin editing someone else's details changes the email here. */
+        changeEmailHref?: undefined;
+        save: (values: ProfileValues) => Promise<Account>;
+      }
+  );
+
+/**
+ * First name, last name and email, saved together: either all of them change or none does. With
+ * `changeEmailHref` the email is shown, not edited, and a link leads to where it changes.
+ */
+export function ProfileForm(props: ProfileFormProps) {
+  const { account, changeEmailHref, onSaved, onCancel, testId } = props;
   const id = useId();
   const [values, setValues] = useState(() => valuesOf(account));
   const [pending, setPending] = useState(false);
@@ -72,7 +93,11 @@ export function ProfileForm({ account, save, onSaved, onCancel, testId }: Profil
     setFailure(undefined);
     try {
       // The identity provider may store a value differently, such as an email in lower case.
-      setValues(valuesOf(await save(trimmed)));
+      const saved =
+        props.changeEmailHref === undefined
+          ? await props.save(trimmed)
+          : await props.save({ firstName: trimmed.firstName, lastName: trimmed.lastName });
+      setValues(valuesOf(saved));
       setSaved(true);
       onSaved?.();
     } catch (error) {
@@ -94,7 +119,28 @@ export function ProfileForm({ account, save, onSaved, onCancel, testId }: Profil
       </div>
       <div className={styles.formField}>
         <label htmlFor={`${id}-email`} className={styles.filterLabel}>Email</label>
-        <input className={styles.input} type="email" autoComplete="email" maxLength={254} {...field("email")} />
+        {changeEmailHref ? (
+          <>
+            <div className={styles.readOnlyField}>
+              <input
+                id={`${id}-email`}
+                className={`${styles.input} ${styles.readOnlyInput}`}
+                type="email"
+                value={values.email}
+                readOnly
+                aria-describedby={`${id}-email-hint`}
+              />
+              {/* A plain link, not next/link: the route answers with a redirect to Keycloak. */}
+              <a className={ui.button} href={changeEmailHref}>Change email</a>
+            </div>
+            <p id={`${id}-email-hint`} className={styles.fieldHint}>
+              A link goes to the new address. Your email changes once you follow it, and shows
+              here within a few minutes.
+            </p>
+          </>
+        ) : (
+          <input className={styles.input} type="email" autoComplete="email" maxLength={254} {...field("email")} />
+        )}
       </div>
 
       <div className={styles.formActions}>

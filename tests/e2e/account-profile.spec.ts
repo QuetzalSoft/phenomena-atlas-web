@@ -50,31 +50,38 @@ test("an anonymous visitor is sent to sign in and comes back to their account", 
   await expect(page.getByLabel("Email")).toHaveValue("dev@phenomena-atlas.local");
 });
 
-test("someone edits their own details and the header shows the new name", async ({ page }) => {
+test("someone edits their own names and the header shows the new name", async ({ page }) => {
   await page.goto("/account");
   await logInAtKeycloak(page, "dev");
 
-  await fillDetails(page, { firstName: "Devon", lastName: "Edited", email: "devon.edited@example.test" });
+  await fillDetails(page, { firstName: " Devon ", lastName: "Edited" });
   await page.getByRole("button", { name: "Save" }).click();
 
   await expect(page.getByText("Details saved.")).toBeVisible();
+  // The form shows the details as they were saved, trimmed.
+  await expect(page.getByLabel("First name")).toHaveValue("Devon");
   await expect(page.getByTestId("signed-in-as")).toContainText("Devon Edited");
-  // Still there after loading the page again.
+  // Still there after loading the page again, with the email as it was.
   await page.reload();
   await expect(page.getByLabel("First name")).toHaveValue("Devon");
-  await expect(page.getByLabel("Email")).toHaveValue("devon.edited@example.test");
+  await expect(page.getByLabel("Email")).toHaveValue("dev@phenomena-atlas.local");
   await expect(page.getByTestId("signed-in-as")).toContainText("Devon Edited");
 });
 
-test("the form shows the details as they were saved", async ({ page }) => {
+test("one's own email is shown, not edited, and changes through Keycloak's page", async ({ page }) => {
   await page.goto("/account");
   await logInAtKeycloak(page, "dev");
 
-  await fillDetails(page, { email: "  Devon@Example.TEST " });
-  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByLabel("Email")).not.toBeEditable();
+  await expect(page.getByLabel("Email")).toHaveAccessibleDescription(/A link goes to the new address/);
+  await page.getByRole("link", { name: "Change email" }).click();
 
-  await expect(page.getByText("Details saved.")).toBeVisible();
-  await expect(page.getByLabel("Email")).toHaveValue("devon@example.test");
+  await expect(page.getByRole("heading", { name: "Update email" })).toBeVisible();
+  await expect(page.getByLabel("Email")).toHaveValue("dev@phenomena-atlas.local");
+  // Cancelling comes back to the account page, with nothing changed.
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page).toHaveURL("/account");
+  await expect(page.getByLabel("Email")).toHaveValue("dev@phenomena-atlas.local");
 });
 
 test("an expired session is told to sign in again", async ({ page }) => {
@@ -98,19 +105,6 @@ test("the header name leads to the account page", async ({ page }) => {
   await page.getByTestId("signed-in-as").getByRole("link", { name: "Dev User" }).click();
 
   await expect(page).toHaveURL("/account");
-});
-
-test("an email another account has is refused, and nothing changes", async ({ page }) => {
-  await reset([{ username: "ana", role: "user", name: "Ana Perez" }]);
-  await page.goto("/account");
-  await logInAtKeycloak(page, "dev");
-
-  await fillDetails(page, { firstName: "Devon", email: "ana@example.test" });
-  await page.getByRole("button", { name: "Save" }).click();
-
-  await expect(page.getByTestId("account-form").getByRole("alert")).toContainText("Another account already uses that email");
-  await expect(page.getByText("Details saved.")).toHaveCount(0);
-  await expect(page.getByTestId("signed-in-as")).toContainText("Dev User");
 });
 
 test("an identity provider that cannot be reached says nothing was changed", async ({ page }) => {
@@ -138,11 +132,12 @@ test("an admin edits another account's details from the accounts page", async ({
   await row.getByRole("button", { name: "Edit details" }).click();
   await expect(row.getByLabel("First name")).toHaveValue("Ana");
   await expect(row.getByLabel("Last name")).toHaveValue("Perez");
-  await fillDetails(row, { lastName: "Soto", email: "ana.soto@example.test" });
+  await fillDetails(row, { lastName: "Soto", email: "  Ana.Soto@Example.TEST " });
   await row.getByRole("button", { name: "Save" }).click();
 
   await expect(row.getByTestId("account-edit-form")).toHaveCount(0);
   await expect(row).toContainText("Ana Soto");
+  // As saved: trimmed and in lower case.
   await expect(row).toContainText("ana.soto@example.test");
 });
 

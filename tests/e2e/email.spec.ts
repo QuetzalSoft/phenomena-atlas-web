@@ -75,3 +75,33 @@ test("someone who forgot their password resets it from the mail and signs in wit
   await page.locator("#kc-login").click();
   await expect(page.getByTestId("signed-in-as")).toContainText("New Comer");
 });
+
+test("someone changes their email from their profile, and it changes once they follow the link", async ({ page }) => {
+  const person = newcomer();
+  const newEmail = `${person.username}.moved@example.test`;
+  await signUp(page, person);
+
+  await page.goto("/account");
+  await page.getByRole("link", { name: "Change email" }).click();
+  await page.getByLabel("Email").fill(newEmail);
+  await page.getByRole("button", { name: "Submit" }).click();
+  await expect(page.getByRole("heading", { name: "Confirmation email sent" })).toBeVisible();
+
+  // Nothing changed yet: Keycloak's page leads back to the account, which keeps the old email.
+  await page.getByRole("link", { name: /Back to Application/ }).click();
+  await expect(page).toHaveURL("/account");
+  await expect(page.getByLabel("Email")).toHaveValue(person.email);
+
+  await page.goto(await linkInMailTo(newEmail, "Verify new email"));
+  await expect(page.getByRole("heading", { name: "Email updated" })).toBeVisible();
+
+  // Signing in again carries the new email to the app.
+  await page.goto("/account");
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.goto("/account");
+  await page.locator("#username").fill(person.username);
+  await page.locator("#password").fill(person.password);
+  await page.locator("#kc-login").click();
+  await expect(page).toHaveURL("/account");
+  await expect(page.getByLabel("Email")).toHaveValue(newEmail);
+});
