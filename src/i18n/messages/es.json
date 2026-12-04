@@ -346,7 +346,15 @@
       "mean": "Media",
       "min": "Mínimo",
       "max": "Máximo"
-    }
+    },
+    "enterThreshold": "Indica cuánto debe empeorar el índice.",
+    "thresholdPositive": "Usa un número mayor que 0.",
+    "enterWindow": "Indica cuánto tiempo hacia atrás comparar.",
+    "windowRange": "Usa una ventana de 5 minutos a 7 días.",
+    "windowShorterThanRefresh": "Usa una ventana de al menos el intervalo de actualización, {refresh}, o no habrá con qué comparar.",
+    "floorNeedsStops": "El nivel mínimo es un punto de color, y no hay escala de color. Elige sin nivel mínimo, o agrega una escala de color.",
+    "floorBeyondStops": "Ese punto de color ya no está en la escala. Elige otro nivel mínimo.",
+    "worseMeans": "{direction, select, higher {Peor significa un índice más alto: hacia el punto de color más rojo.} lower {Peor significa un índice más bajo: hacia el punto de color más rojo, porque los puntos decrecen.} other {Peor significa hacia el punto de color más rojo. Define una escala de color abajo para darle una dirección.}}"
   },
   "Phenomena": {
     "metaTitle": "Fenómenos",
@@ -418,7 +426,9 @@
     "createFailed": "No se pudo crear el fenómeno. Inténtalo de nuevo.",
     "saveFailed": "No se pudo guardar el fenómeno. Inténtalo de nuevo.",
     "statusFailed": "No se pudo cambiar el estado. Inténtalo de nuevo.",
-    "deleteFailed": "No se pudo eliminar el borrador. Inténtalo de nuevo."
+    "deleteFailed": "No se pudo eliminar el borrador. Inténtalo de nuevo.",
+    "windowTooShort": "La ventana de notificación es más corta que el intervalo de actualización.",
+    "invalidFloor": "El nivel mínimo de notificación no es uno de los puntos de color."
   },
   "PhenomenonEditor": {
     "back": "← Todos los fenómenos",
@@ -586,6 +596,24 @@
     "reverse": "Invertir",
     "clear": "Quitar la escala de color",
     "hint": "De {min} a {max} puntos, de menor a mayor, o de mayor a menor cuando un índice más alto es mejor. Un índice más allá del primer o del último punto toma su color. Cambiarlos solo vuelve a pintar el mapa."
+  },
+  "Notifications": {
+    "title": "Notificaciones",
+    "lead": "Se avisa por correo a los suscriptores cuando el índice de una región empeora. Solo se notifica un empeoramiento, nunca una mejora. Público una vez publicado.",
+    "enable": "Enviar notificaciones",
+    "off": "No se avisa a nadie cuando una región empeora.",
+    "needsShorterRefresh": "Las notificaciones necesitan un intervalo de actualización de 7 días o menos.",
+    "threshold": "Empeora al menos",
+    "thresholdHint": "En las unidades del índice, frente al mejor valor que tuvo la región dentro de la ventana.",
+    "window": "Dentro de",
+    "windowUnit": "Unidad de la ventana",
+    "windowText": "Se compara con el mejor valor del periodo de {duration} anterior.",
+    "floor": "Avisar solo a partir de",
+    "noFloor": "Cualquier nivel",
+    "missingStop": "Punto {n}, que ya no está en la escala",
+    "floorHint": "Avisar solo cuando el nuevo valor está en este punto o más allá, así una subida que sigue en verde no se notifica.",
+    "floorNeedsStops": "Necesita una escala de color. Agrega una abajo para elegir un nivel mínimo.",
+    "growsWarning": "{direction, select, lower {Este índice no se suaviza y su función solo puede bajar, así que nunca se recupera: se avisa cada vez que una región baja tanto como el umbral.} other {Este índice no se suaviza y su función solo puede crecer, como un conteo o una suma, así que nunca se recupera: se avisa cada vez que una región sube tanto como el umbral.}} Dejar que los reportes antiguos se desvanezcan, arriba, le permite recuperarse."
   },
   "IncidentReport": {
     "metaMine": "Mis reportes",

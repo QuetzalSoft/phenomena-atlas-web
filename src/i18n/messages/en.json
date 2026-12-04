@@ -346,7 +346,15 @@
       "mean": "Mean",
       "min": "Minimum",
       "max": "Maximum"
-    }
+    },
+    "enterThreshold": "Enter how much the index must worsen.",
+    "thresholdPositive": "Use a number greater than 0.",
+    "enterWindow": "Enter how far back to compare.",
+    "windowRange": "Use a window from 5 minutes to 7 days.",
+    "windowShorterThanRefresh": "Use a window of at least the refresh interval, {refresh}, or there is nothing to compare with.",
+    "floorNeedsStops": "The floor is a colour stop, and there is no colour scale. Choose no floor, or add a colour scale.",
+    "floorBeyondStops": "That colour stop is no longer in the scale. Choose another floor.",
+    "worseMeans": "{direction, select, higher {Worse means a higher index: towards the reddest colour stop.} lower {Worse means a lower index: towards the reddest colour stop, because the stops decrease.} other {Worse means towards the reddest colour stop. Set a colour scale below to give it a direction.}}"
   },
   "Phenomena": {
     "metaTitle": "Phenomena",
@@ -418,7 +426,9 @@
     "createFailed": "The phenomenon could not be created. Try again.",
     "saveFailed": "The phenomenon could not be saved. Try again.",
     "statusFailed": "The status could not be changed. Try again.",
-    "deleteFailed": "The draft could not be deleted. Try again."
+    "deleteFailed": "The draft could not be deleted. Try again.",
+    "windowTooShort": "The notification window is shorter than the refresh interval.",
+    "invalidFloor": "The notification floor is not one of the colour stops."
   },
   "PhenomenonEditor": {
     "back": "← All phenomena",
@@ -586,6 +596,24 @@
     "reverse": "Reverse",
     "clear": "Remove the colour scale",
     "hint": "From {min} to {max} stops, from low to high, or from high to low when a higher index is better. An index beyond the first or last stop takes its colour. Changing them only repaints the map."
+  },
+  "Notifications": {
+    "title": "Notifications",
+    "lead": "Subscribers are told by mail when a region's index gets worse. Only a worsening is notified, never an improvement. Public once published.",
+    "enable": "Send notifications",
+    "off": "Nobody is told when a region gets worse.",
+    "needsShorterRefresh": "Notifications need a refresh interval of 7 days or less.",
+    "threshold": "Worsens by at least",
+    "thresholdHint": "In the units of the index, compared with the best value the region had within the window.",
+    "window": "Within",
+    "windowUnit": "Window unit",
+    "windowText": "Compared with the best value of the last {duration}.",
+    "floor": "Notify only from",
+    "noFloor": "Any level",
+    "missingStop": "Stop {n}, no longer in the scale",
+    "floorHint": "Notify only when the new value is at or beyond this stop, so a rise that stays green is not notified.",
+    "floorNeedsStops": "Needs a colour scale. Add one below to pick a floor.",
+    "growsWarning": "{direction, select, lower {This index is not smoothed and its function can only fall, so it never recovers: a region is notified each time it falls by the threshold.} other {This index is not smoothed and its function can only grow, as a count or a sum does, so it never recovers: a region is notified each time it rises by the threshold.}} Letting old reports fade, above, lets it recover."
   },
   "IncidentReport": {
     "metaMine": "My reports",

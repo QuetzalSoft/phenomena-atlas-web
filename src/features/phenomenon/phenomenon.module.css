@@ -801,6 +801,46 @@ textarea.input {
   max-width: 140px;
 }
 
+/* Notifications: the floor is one of the color stops, each with its colour and value. */
+.floor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.floor legend {
+  margin-bottom: 4px;
+  padding: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.floor:disabled .check {
+  color: var(--text-muted);
+}
+
+.floorValue {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* Something to consider that does not stop a save. */
+.warning {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent);
+  border-radius: 10px;
+  background: var(--warn-bg);
+  color: var(--text);
+  font-size: 13px;
+}
+
 /* Index color stops */
 
 .stopsPreview {
