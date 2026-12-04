@@ -918,3 +918,25 @@ textarea.input {
   text-decoration: none;
   cursor: default;
 }
+
+/* Formal complaint */
+
+.complaintContactHeader {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+}
+
+.complaintWay {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr) 30px;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 560px) {
+  .complaintWay {
+    grid-template-columns: 104px minmax(0, 1fr) 30px;
+  }
+}

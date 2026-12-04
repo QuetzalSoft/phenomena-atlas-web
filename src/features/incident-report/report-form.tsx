@@ -281,6 +281,7 @@ function ReportFields({ phenomenon }: { phenomenon: Phenomenon }) {
       <ConfirmReportDialog
         report={preview}
         characteristics={phenomenon.characteristics}
+        formalComplaint={phenomenon.formalComplaint}
         filing={busy}
         onConfirm={() => file.mutate()}
         onCancel={() => setConfirming(false)}

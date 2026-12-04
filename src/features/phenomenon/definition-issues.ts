@@ -3,6 +3,7 @@ import type { components } from "@quetzalsoft/phenomena-atlas-contract";
 import { keyPattern } from "./characteristic-draft";
 import { indexColorStopsIssue } from "./index-color-stops";
 import { halfLifeIssue, restValueIssue } from "./index-smoothing";
+import { formalComplaintIssues } from "./formal-complaint";
 import { notificationIssues } from "./notification-settings";
 import { refreshIntervalIssue } from "./refresh-interval";
 import { aggregateInfo, maxDepth, maxNodes, rootPath, size, type WeightingExpression } from "./weighting-tree";
@@ -55,6 +56,9 @@ export function findIssues(definition: Definition, status: Status, t: Definition
   }
   if (definition.notifications) {
     issues.push(...notificationIssues(definition.notifications, definition.refreshIntervalMinutes, definition.indexColorStops, t));
+  }
+  if (definition.formalComplaint) {
+    issues.push(...formalComplaintIssues(definition.formalComplaint, t));
   }
 
   const keys = new Set<string>();

@@ -354,7 +354,13 @@
     "windowShorterThanRefresh": "Use a window of at least the refresh interval, {refresh}, or there is nothing to compare with.",
     "floorNeedsStops": "The floor is a colour stop, and there is no colour scale. Choose no floor, or add a colour scale.",
     "floorBeyondStops": "That colour stop is no longer in the scale. Choose another floor.",
-    "worseMeans": "{direction, select, higher {Worse means a higher index: towards the reddest colour stop.} lower {Worse means a lower index: towards the reddest colour stop, because the stops decrease.} other {Worse means towards the reddest colour stop. Set a colour scale below to give it a direction.}}"
+    "worseMeans": "{direction, select, higher {Worse means a higher index: towards the reddest colour stop.} lower {Worse means a lower index: towards the reddest colour stop, because the stops decrease.} other {Worse means towards the reddest colour stop. Set a colour scale below to give it a direction.}}",
+    "complaintMessageTooLong": "Keep the message to {max} characters.",
+    "complaintContactLabel": "Say who this contact is.",
+    "complaintContactWithoutWay": "Give this contact at least one phone number or email address.",
+    "complaintPhone": "Write phone numbers with digits and spaces, and + only at the start, such as 073 or +52 33 3837 6000.",
+    "complaintEmail": "Write email addresses such as denuncias@example.org.",
+    "complaintTooManyWays": "Give a contact at most {max} phone numbers and {max} email addresses."
   },
   "Phenomena": {
     "metaTitle": "Phenomena",
@@ -428,7 +434,8 @@
     "statusFailed": "The status could not be changed. Try again.",
     "deleteFailed": "The draft could not be deleted. Try again.",
     "windowTooShort": "The notification window is shorter than the refresh interval.",
-    "invalidFloor": "The notification floor is not one of the colour stops."
+    "invalidFloor": "The notification floor is not one of the colour stops.",
+    "complaintContactWithoutWay": "A formal complaint contact has no phone number and no email address."
   },
   "PhenomenonEditor": {
     "back": "← All phenomena",
@@ -614,6 +621,31 @@
     "floorHint": "Notify only when the new value is at or beyond this stop, so a rise that stays green is not notified.",
     "floorNeedsStops": "Needs a colour scale. Add one below to pick a floor.",
     "growsWarning": "{direction, select, lower {This index is not smoothed and its function can only fall, so it never recovers: a region is notified each time it falls by the threshold.} other {This index is not smoothed and its function can only grow, as a count or a sum does, so it never recovers: a region is notified each time it rises by the threshold.}} Letting old reports fade, above, lets it recover."
+  },
+  "FormalComplaint": {
+    "title": "Formal complaint",
+    "lead": "Shown before a report is confirmed, so the person filing it knows that a report only feeds the map and where to make a formal complaint. Public once published. Saving only this does not recompute the map.",
+    "message": "Message",
+    "messagePlaceholder": "Such as: This report only feeds the map. To make a formal complaint, contact:",
+    "messageHint": "Plain text; line breaks are kept. Leave it and the contacts empty to show nothing.",
+    "contacts": "Contacts",
+    "label": "Who to contact",
+    "labelPlaceholder": "Such as Línea 103",
+    "unnamed": "without a name",
+    "removeContact": "Remove the contact {name}",
+    "remove": "Remove",
+    "waysOf": "Phones and emails of {name}",
+    "channel": "Channel",
+    "phone": "Phone",
+    "email": "Email",
+    "phoneNumber": "Phone number",
+    "emailAddress": "Email address",
+    "removeWay": "Remove {value}",
+    "addWay": "Add a phone or email",
+    "addContact": "Add a contact",
+    "dialogTitle": "This report is not a formal complaint",
+    "call": "Call",
+    "write": "Write"
   },
   "IncidentReport": {
     "metaMine": "My reports",

@@ -354,7 +354,13 @@
     "windowShorterThanRefresh": "Usa una ventana de al menos el intervalo de actualización, {refresh}, o no habrá con qué comparar.",
     "floorNeedsStops": "El nivel mínimo es un punto de color, y no hay escala de color. Elige sin nivel mínimo, o agrega una escala de color.",
     "floorBeyondStops": "Ese punto de color ya no está en la escala. Elige otro nivel mínimo.",
-    "worseMeans": "{direction, select, higher {Peor significa un índice más alto: hacia el punto de color más rojo.} lower {Peor significa un índice más bajo: hacia el punto de color más rojo, porque los puntos decrecen.} other {Peor significa hacia el punto de color más rojo. Define una escala de color abajo para darle una dirección.}}"
+    "worseMeans": "{direction, select, higher {Peor significa un índice más alto: hacia el punto de color más rojo.} lower {Peor significa un índice más bajo: hacia el punto de color más rojo, porque los puntos decrecen.} other {Peor significa hacia el punto de color más rojo. Define una escala de color abajo para darle una dirección.}}",
+    "complaintMessageTooLong": "El mensaje puede tener hasta {max} caracteres.",
+    "complaintContactLabel": "Indica quién es este contacto.",
+    "complaintContactWithoutWay": "Da al menos un teléfono o un correo para este contacto.",
+    "complaintPhone": "Escribe los teléfonos con dígitos y espacios, y + solo al inicio, como 073 o +52 33 3837 6000.",
+    "complaintEmail": "Escribe los correos como denuncias@example.org.",
+    "complaintTooManyWays": "Un contacto puede tener hasta {max} teléfonos y {max} correos."
   },
   "Phenomena": {
     "metaTitle": "Fenómenos",
@@ -428,7 +434,8 @@
     "statusFailed": "No se pudo cambiar el estado. Inténtalo de nuevo.",
     "deleteFailed": "No se pudo eliminar el borrador. Inténtalo de nuevo.",
     "windowTooShort": "La ventana de notificación es más corta que el intervalo de actualización.",
-    "invalidFloor": "El nivel mínimo de notificación no es uno de los puntos de color."
+    "invalidFloor": "El nivel mínimo de notificación no es uno de los puntos de color.",
+    "complaintContactWithoutWay": "Un contacto de denuncia formal no tiene teléfono ni correo."
   },
   "PhenomenonEditor": {
     "back": "← Todos los fenómenos",
@@ -614,6 +621,31 @@
     "floorHint": "Avisar solo cuando el nuevo valor está en este punto o más allá, así una subida que sigue en verde no se notifica.",
     "floorNeedsStops": "Necesita una escala de color. Agrega una abajo para elegir un nivel mínimo.",
     "growsWarning": "{direction, select, lower {Este índice no se suaviza y su función solo puede bajar, así que nunca se recupera: se avisa cada vez que una región baja tanto como el umbral.} other {Este índice no se suaviza y su función solo puede crecer, como un conteo o una suma, así que nunca se recupera: se avisa cada vez que una región sube tanto como el umbral.}} Dejar que los reportes antiguos se desvanezcan, arriba, le permite recuperarse."
+  },
+  "FormalComplaint": {
+    "title": "Denuncia formal",
+    "lead": "Se muestra antes de confirmar un reporte, para que quien lo presenta sepa que un reporte solo alimenta el mapa y dónde presentar una denuncia formal. Público una vez publicado. Guardar solo esto no recalcula el mapa.",
+    "message": "Mensaje",
+    "messagePlaceholder": "Por ejemplo: Este reporte solo alimenta el mapa. Para presentar una denuncia formal, comunícate con:",
+    "messageHint": "Texto simple; se conservan los saltos de línea. Déjalo vacío, junto con los contactos, para no mostrar nada.",
+    "contacts": "Contactos",
+    "label": "A quién contactar",
+    "labelPlaceholder": "Por ejemplo, Línea 103",
+    "unnamed": "sin nombre",
+    "removeContact": "Quitar el contacto {name}",
+    "remove": "Quitar",
+    "waysOf": "Teléfonos y correos de {name}",
+    "channel": "Medio",
+    "phone": "Teléfono",
+    "email": "Correo",
+    "phoneNumber": "Número de teléfono",
+    "emailAddress": "Correo electrónico",
+    "removeWay": "Quitar {value}",
+    "addWay": "Agregar un teléfono o correo",
+    "addContact": "Agregar un contacto",
+    "dialogTitle": "Este reporte no es una denuncia formal",
+    "call": "Llamar",
+    "write": "Escribir"
   },
   "IncidentReport": {
     "metaMine": "Mis reportes",
