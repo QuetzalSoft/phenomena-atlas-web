@@ -15,7 +15,7 @@ async function mock<T = unknown>(path: string, body: unknown = {}): Promise<T> {
 }
 
 async function seed(
-  ...items: (Definition & Partial<Pick<Phenomenon, "status" | "refreshIntervalMinutes" | "indexSmoothing" | "indexColorStops" | "notifications">>)[]
+  ...items: (Definition & Partial<Pick<Phenomenon, "status" | "refreshIntervalMinutes" | "indexSmoothing" | "indexColorStops" | "notifications" | "formalComplaint">>)[]
 ): Promise<Phenomenon[]> {
   return (await mock<{ items: Phenomenon[] }>("phenomena", { items })).items;
 }
@@ -75,6 +75,7 @@ const characteristic = (page: Page, key: string) => page.locator(`[data-testid="
 const refresh = (page: Page) => page.getByRole("region", { name: "Map refresh" });
 const colours = (page: Page) => page.getByRole("region", { name: "Map colours" });
 const notifications = (page: Page) => page.getByRole("region", { name: "Notifications" });
+const complaint = (page: Page) => page.getByRole("region", { name: "Formal complaint" });
 
 test.beforeEach(async () => {
   await mock("reset");
@@ -694,4 +695,69 @@ test("with a refresh interval longer than 7 days notifications cannot be turned 
   await expect(saveBar(page).getByRole("button", { name: "Save" })).toBeDisabled();
   // Still on, so it can be turned off.
   await expect(notifications(page).getByLabel("Send notifications")).toBeEnabled();
+});
+
+test("an admin writes where to make a formal complaint: a message and contacts with phones and emails", async ({ page }) => {
+  const [published] = await seed({ name: "Gender violence", description: "", characteristics: [severity], weightingFunction: perThousand, categoryId: (await seedCategories("Violence"))[0]!.id, status: "published" });
+  await signIn(page, `/admin/phenomena/${published!.id}`);
+
+  await complaint(page).getByLabel("Message").fill("Este reporte solo alimenta el mapa.\nPara denunciar, comunícate con:");
+  await complaint(page).getByRole("button", { name: "Add a contact" }).click();
+  const first = complaint(page).getByTestId("complaint-contact").nth(0);
+  await first.getByLabel("Who to contact").fill("Línea 103");
+  await first.getByLabel("Phone number").fill("103");
+
+  // A second contact left half done is pointed out once the admin tries to save.
+  await complaint(page).getByRole("button", { name: "Add a contact" }).click();
+  const second = complaint(page).getByTestId("complaint-contact").nth(1);
+  await saveBar(page).getByRole("button", { name: "Save" }).click();
+  await expect(second.getByText("Say who this contact is.")).toBeVisible();
+  await second.getByLabel("Who to contact").fill("Fiscalía del Estado");
+  await expect(second.getByText("Give this contact at least one phone number or email address.")).toBeVisible();
+  await second.getByLabel("Phone number").fill("33-3837");
+  await expect(second.getByText(/Write phone numbers with digits and spaces/)).toBeVisible();
+  await second.getByLabel("Phone number").fill("+52 33 3837 6000");
+  await second.getByRole("button", { name: "Add a phone or email" }).click();
+  await second.getByLabel("Channel").nth(1).selectOption("email");
+  await second.getByLabel("Email address").fill("denuncias@example");
+  await expect(second.getByText("Write email addresses such as denuncias@example.org.")).toBeVisible();
+  await second.getByLabel("Email address").fill("denuncias@example.org");
+  await page.screenshot({ path: "test-results/screens/phenomenon-formal-complaint.png", fullPage: true });
+
+  await saveBar(page).getByRole("button", { name: "Save" }).click();
+  await expect(message(page)).toHaveText("Saved.");
+  expect((await stored(published!.id)).formalComplaint).toEqual({
+    message: "Este reporte solo alimenta el mapa.\nPara denunciar, comunícate con:",
+    contacts: [
+      { label: "Línea 103", phones: ["103"], emails: [] },
+      { label: "Fiscalía del Estado", phones: ["+52 33 3837 6000"], emails: ["denuncias@example.org"] },
+    ],
+  });
+
+  // After a reload it is there to edit, and removing a contact is a change to save.
+  await page.reload();
+  await expect(complaint(page).getByTestId("complaint-contact")).toHaveCount(2);
+  await expect(complaint(page).getByTestId("complaint-contact").nth(1).getByLabel("Email address")).toHaveValue("denuncias@example.org");
+  await expect(saveBar(page)).toHaveCount(0);
+  await complaint(page).getByRole("button", { name: "Remove the contact Línea 103" }).click();
+  await saveBar(page).getByRole("button", { name: "Save" }).click();
+  await expect(message(page)).toHaveText("Saved.");
+  expect((await stored(published!.id)).formalComplaint.contacts.map((contact) => contact.label)).toEqual(["Fiscalía del Estado"]);
+});
+
+test("the API refusing a formal complaint contact points at it", async ({ page }) => {
+  const [published] = await seed({
+    name: "Gender violence",
+    description: "",
+    characteristics: [severity],
+    weightingFunction: perThousand,
+    categoryId: (await seedCategories("Violence"))[0]!.id,
+    status: "published",
+    formalComplaint: { message: "", contacts: [{ label: "Línea 103", phones: ["103"], emails: [] }] },
+  });
+  await signIn(page, `/admin/phenomena/${published!.id}`);
+  await mock("phenomenon-failure", { status: 400, code: "complaint_contact_without_way", details: { path: "/formalComplaint/contacts/0" } } satisfies PhenomenonFailure);
+  await complaint(page).getByLabel("Message").fill("Not a complaint.");
+  await saveBar(page).getByRole("button", { name: "Save" }).click();
+  await expect(complaint(page).getByTestId("complaint-contact").nth(0).getByText("A formal complaint contact has no phone number and no email address.")).toBeVisible();
 });

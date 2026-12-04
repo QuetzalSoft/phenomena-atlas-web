@@ -14,7 +14,7 @@ async function mock<T = unknown>(path: string, body: unknown = {}): Promise<T> {
   return (await response.json()) as T;
 }
 
-async function seed(...items: (Definition & { status?: Phenomenon["status"] })[]): Promise<Phenomenon[]> {
+async function seed(...items: (Definition & { status?: Phenomenon["status"]; formalComplaint?: Phenomenon["formalComplaint"] })[]): Promise<Phenomenon[]> {
   return (await mock<{ items: Phenomenon[] }>("phenomena", { items })).items;
 }
 
@@ -265,4 +265,61 @@ test("fits a phone screen", async ({ page }) => {
   await page.goto("/reports/mine");
   await expectNoSidewaysScroll(page);
   await page.screenshot({ path: "test-results/screens/my-reports-empty-phone.png", fullPage: true });
+});
+
+test.describe("the formal complaint in the confirmation", () => {
+  const formalComplaint: Phenomenon["formalComplaint"] = {
+    message: "Este reporte solo alimenta el mapa; no es una denuncia.\nPara denunciar, comunícate con:",
+    contacts: [
+      { label: "Línea 103", phones: ["103"], emails: [] },
+      { label: "Fiscalía del Estado", phones: ["+52 33 3837 6000"], emails: ["denuncias@example.org"] },
+    ],
+  };
+
+  async function fillAndFile(page: Page) {
+    await expect(regionSelect(page).getByRole("button")).toBeVisible();
+    await chooseRegion(page, "OBLA", "Oblatos");
+    await page.getByLabel("Day it happened").fill("2026-11-02");
+    await page.getByLabel("Victims").fill("1");
+    await page.getByLabel("Severity").selectOption({ label: "Low" });
+    await fileButton(page).click();
+  }
+
+  test("tells where to make one, with links that call and write", async ({ page }) => {
+    const [phenomenon] = await seed({ ...genderViolence, formalComplaint });
+    await signIn(page, `/reports/new?phenomenon=${phenomenon!.id}`);
+    await fillAndFile(page);
+
+    const notice = confirmDialog(page).getByTestId("formal-complaint");
+    await expect(notice.getByRole("heading")).toHaveText("This report is not a formal complaint");
+    await expect(notice).toContainText("Este reporte solo alimenta el mapa; no es una denuncia.");
+    await expect(notice.getByRole("link", { name: "Call Línea 103: 103" })).toHaveAttribute("href", "tel:103");
+    await expect(notice.getByRole("link", { name: "Call Fiscalía del Estado: +52 33 3837 6000" })).toHaveAttribute("href", "tel:+523338376000");
+    await expect(notice.getByRole("link", { name: "Write Fiscalía del Estado: denuncias@example.org" })).toHaveAttribute("href", "mailto:denuncias@example.org");
+    // It comes after the report, and the dialog still files it.
+    await page.screenshot({ path: "test-results/screens/report-confirm-complaint-desktop.png", animations: "disabled" });
+    await confirmDialog(page).getByRole("button", { name: "Confirm and file" }).click();
+    await expect(page.getByTestId("report-filed")).toBeVisible();
+  });
+
+  test("is not shown when the phenomenon has none", async ({ page }) => {
+    const [phenomenon] = await seed(genderViolence);
+    await signIn(page, `/reports/new?phenomenon=${phenomenon!.id}`);
+    await fillAndFile(page);
+    await expect(confirmDialog(page).getByTestId("report")).toBeVisible();
+    await expect(confirmDialog(page).getByTestId("formal-complaint")).toHaveCount(0);
+  });
+
+  test("fits a phone screen", async ({ page }) => {
+    const [phenomenon] = await seed({ ...genderViolence, formalComplaint });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page, `/reports/new?phenomenon=${phenomenon!.id}`);
+    await fillAndFile(page);
+    const notice = confirmDialog(page).getByTestId("formal-complaint");
+    await notice.scrollIntoViewIfNeeded();
+    await expect(notice).toBeVisible();
+    const box = (await notice.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(390);
+    await page.screenshot({ path: "test-results/screens/report-confirm-complaint-phone.png", animations: "disabled" });
+  });
 });
