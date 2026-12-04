@@ -17,6 +17,7 @@ export function AccountDetails({ account }: { account: Account }) {
     <ProfileForm
       testId="account-form"
       account={account}
+      changeEmailHref="/auth/change-email"
       save={async (values) => {
         const updated = await call(() => api.PUT("/accounts/me/profile", { body: values }));
         // The header shows the name, and the server renders it: ask for the page again.
