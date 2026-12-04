@@ -209,13 +209,14 @@ function storeCategory({ name, description }: CategoryDefinition): Category | { 
 
 const categoriesByName = () => [...categories].sort((a, b) => a.name.localeCompare(b.name));
 
-/** A new phenomenon starts with a refresh interval of 60 minutes, no smoothing and no color stops, as the API's do. */
+/** A new phenomenon starts with a refresh interval of 60 minutes, no smoothing, no color stops and no notifications, as the API's do. */
 function storePhenomenon(
   definition: PhenomenonDefinition,
   status: Phenomenon["status"] = "draft",
   refreshIntervalMinutes = 60,
   indexSmoothing: Phenomenon["indexSmoothing"] = null,
   indexColorStops: number[] | null = null,
+  notifications: Phenomenon["notifications"] = null,
 ): Phenomenon {
   const now = new Date().toISOString();
   const phenomenon: Phenomenon = {
@@ -224,6 +225,7 @@ function storePhenomenon(
     refreshIntervalMinutes,
     indexSmoothing,
     indexColorStops,
+    notifications,
     status,
     revision: 1,
     createdAt: now,
@@ -454,17 +456,18 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
   if (route === "POST /__mock/phenomena") {
     // Stores phenomena as if an admin had defined them before the test.
     const { items } = await readJson<{
-      items: (PhenomenonDefinition & Partial<Pick<Phenomenon, "status" | "refreshIntervalMinutes" | "indexSmoothing" | "indexColorStops">>)[];
+      items: (PhenomenonDefinition & Partial<Pick<Phenomenon, "status" | "refreshIntervalMinutes" | "indexSmoothing" | "indexColorStops" | "notifications">>)[];
     }>(request);
     return send(response, 200, {
       // A published or archived one gets color stops unless the test says otherwise, as the API requires them.
-      items: items.map(({ status, refreshIntervalMinutes, indexSmoothing, indexColorStops, ...definition }) =>
+      items: items.map(({ status, refreshIntervalMinutes, indexSmoothing, indexColorStops, notifications, ...definition }) =>
         storePhenomenon(
           definition,
           status,
           refreshIntervalMinutes,
           indexSmoothing,
           indexColorStops === undefined ? (status === undefined || status === "draft" ? null : [0, 10]) : indexColorStops,
+          notifications,
         ),
       ),
     });
@@ -812,7 +815,7 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
         }
         Object.assign(phenomenon, { status: body.status });
       } else {
-        const { name, description, characteristics, weightingFunction, refreshIntervalMinutes, indexSmoothing, indexColorStops, categoryId } = body;
+        const { name, description, characteristics, weightingFunction, refreshIntervalMinutes, indexSmoothing, indexColorStops, notifications, categoryId } = body;
         // Omitted keeps the category, null clears it, as in the API.
         const nextCategory = categoryId === undefined ? phenomenon.categoryId : (categoryId ?? undefined);
         if (nextCategory === undefined && phenomenon.status !== "draft") {
@@ -823,7 +826,8 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
         if (nextStops === null && phenomenon.status !== "draft") {
           return send(response, 400, { code: "phenomenon_without_index_color_stops", message: "No color stops.", details: { path: "/indexColorStops" } } satisfies ErrorBody);
         }
-        // As the API does, a change without an index setting keeps the current one; null stops smoothing.
+        // As the API does, a change without an index setting keeps the current one; null stops
+        // smoothing or notifications.
         Object.assign(phenomenon, {
           name,
           description,
@@ -832,6 +836,7 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
           refreshIntervalMinutes: refreshIntervalMinutes ?? phenomenon.refreshIntervalMinutes,
           indexSmoothing: indexSmoothing === undefined ? phenomenon.indexSmoothing : indexSmoothing,
           indexColorStops: nextStops,
+          notifications: notifications === undefined ? phenomenon.notifications : notifications,
         });
         if (nextCategory === undefined) {
           delete phenomenon.categoryId;

@@ -3,6 +3,7 @@ import type { components } from "@quetzalsoft/phenomena-atlas-contract";
 import { keyPattern } from "./characteristic-draft";
 import { indexColorStopsIssue } from "./index-color-stops";
 import { halfLifeIssue, restValueIssue } from "./index-smoothing";
+import { notificationIssues } from "./notification-settings";
 import { refreshIntervalIssue } from "./refresh-interval";
 import { aggregateInfo, maxDepth, maxNodes, rootPath, size, type WeightingExpression } from "./weighting-tree";
 
@@ -14,6 +15,8 @@ type Status = components["schemas"]["PhenomenonStatus"];
 export interface Issue {
   path: string;
   message: string;
+  /** It comes from an edit elsewhere, such as the window from the refresh interval, so it shows straight away. */
+  follows?: boolean;
 }
 
 /**
@@ -49,6 +52,9 @@ export function findIssues(definition: Definition, status: Status, t: Definition
     if (rest) {
       issues.push({ path: "/indexSmoothing/restValue", message: rest });
     }
+  }
+  if (definition.notifications) {
+    issues.push(...notificationIssues(definition.notifications, definition.refreshIntervalMinutes, definition.indexColorStops, t));
   }
 
   const keys = new Set<string>();

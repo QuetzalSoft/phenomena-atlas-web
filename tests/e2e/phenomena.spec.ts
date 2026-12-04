@@ -15,7 +15,7 @@ async function mock<T = unknown>(path: string, body: unknown = {}): Promise<T> {
 }
 
 async function seed(
-  ...items: (Definition & Partial<Pick<Phenomenon, "status" | "refreshIntervalMinutes" | "indexSmoothing" | "indexColorStops">>)[]
+  ...items: (Definition & Partial<Pick<Phenomenon, "status" | "refreshIntervalMinutes" | "indexSmoothing" | "indexColorStops" | "notifications">>)[]
 ): Promise<Phenomenon[]> {
   return (await mock<{ items: Phenomenon[] }>("phenomena", { items })).items;
 }
@@ -74,6 +74,7 @@ const message = (page: Page) => page.getByTestId("phenomenon-message");
 const characteristic = (page: Page, key: string) => page.locator(`[data-testid="characteristic"][data-key="${key}"]`);
 const refresh = (page: Page) => page.getByRole("region", { name: "Map refresh" });
 const colours = (page: Page) => page.getByRole("region", { name: "Map colours" });
+const notifications = (page: Page) => page.getByRole("region", { name: "Notifications" });
 
 test.beforeEach(async () => {
   await mock("reset");
@@ -500,4 +501,197 @@ test("the API refusing the colour stops points at them", async ({ page }) => {
   await colours(page).getByLabel("Reddest", { exact: true }).fill("20");
   await saveBar(page).getByRole("button", { name: "Save" }).click();
   await expect(colours(page).getByText("Each colour stop must be greater than the one before, or each smaller.")).toBeVisible();
+});
+
+test("notifications start off, and turning them on sends the threshold, the window in minutes and the floor", async ({ page }) => {
+  const [published] = await seed({ name: "Gender violence", description: "", characteristics: [severity], weightingFunction: perThousand, categoryId: (await seedCategories("Violence"))[0]!.id, status: "published", indexColorStops: [0, 5, 10] });
+  await signIn(page, `/admin/phenomena/${published!.id}`);
+  const send = notifications(page).getByLabel("Send notifications");
+  await expect(send).not.toBeChecked();
+  await expect(notifications(page).getByTestId("notifications-off")).toHaveText("Nobody is told when a region gets worse.");
+
+  await send.check();
+  await expect(notifications(page).getByLabel("Within")).toHaveValue("1");
+  await expect(notifications(page).getByLabel("Window unit")).toHaveValue("days");
+  await expect(notifications(page).getByRole("radio", { name: "Any level" })).toBeChecked();
+  await expect(notifications(page).getByTestId("worse-text")).toHaveText("Worse means a higher index: towards the reddest colour stop.");
+  // A sum of positive weights that is not smoothed can only grow.
+  await expect(notifications(page).getByTestId("notifications-warning")).toContainText("can only grow");
+
+  await notifications(page).getByLabel("Worsens by at least").fill("2.5");
+  await notifications(page).getByLabel("Within").fill("6");
+  await notifications(page).getByLabel("Window unit").selectOption("hours");
+  await expect(notifications(page).getByTestId("notification-window-text")).toHaveText("Compared with the best value of the last 6 hours.");
+  await notifications(page).getByRole("radio", { name: /Stop 2/ }).check();
+
+  const sent = page.waitForRequest((request) => request.method() === "PUT" && request.url().endsWith(`/phenomena/${published!.id}`));
+  await saveBar(page).getByRole("button", { name: "Save" }).click();
+  expect((await sent).postDataJSON()).toMatchObject({ notifications: { threshold: 2.5, windowMinutes: 360, floorStop: 1 } });
+  await expect(message(page)).toHaveText("Saved.");
+  expect((await stored(published!.id)).notifications).toEqual({ threshold: 2.5, windowMinutes: 360, floorStop: 1 });
+
+  await page.reload();
+  await expect(notifications(page).getByLabel("Send notifications")).toBeChecked();
+  await expect(notifications(page).getByLabel("Worsens by at least")).toHaveValue("2.5");
+  await expect(notifications(page).getByLabel("Within")).toHaveValue("6");
+  await expect(notifications(page).getByLabel("Window unit")).toHaveValue("hours");
+  await expect(notifications(page).getByRole("radio", { name: /Stop 2/ })).toBeChecked();
+});
+
+test("a save sends the notifications with the rest of the definition, and turning them off sends null", async ({ page }) => {
+  const settings = { threshold: 1, windowMinutes: 1440 };
+  const [published] = await seed({
+    name: "Drinkable samples",
+    description: "",
+    characteristics: [severity],
+    weightingFunction: perThousand,
+    categoryId: (await seedCategories("Water"))[0]!.id,
+    status: "published",
+    indexColorStops: [100, 50],
+    indexSmoothing: { halfLifeMinutes: 1440, restValue: 0 },
+    notifications: settings,
+  });
+  await signIn(page, `/admin/phenomena/${published!.id}`);
+  await expect(notifications(page).getByTestId("worse-text")).toHaveText("Worse means a lower index: towards the reddest colour stop, because the stops decrease.");
+  // Smoothed, so no warning.
+  await expect(notifications(page).getByTestId("notifications-warning")).toHaveCount(0);
+
+  await details(page).getByLabel("Name").fill("Drinkable water samples");
+  let sent = page.waitForRequest((request) => request.method() === "PUT" && request.url().endsWith(`/phenomena/${published!.id}`));
+  await saveBar(page).getByRole("button", { name: "Save" }).click();
+  expect((await sent).postDataJSON()).toMatchObject({ name: "Drinkable water samples", notifications: settings });
+  await expect(message(page)).toHaveText("Saved.");
+  expect((await stored(published!.id)).notifications).toEqual(settings);
+
+  await notifications(page).getByLabel("Send notifications").uncheck();
+  sent = page.waitForRequest((request) => request.method() === "PUT" && request.url().endsWith(`/phenomena/${published!.id}`));
+  await saveBar(page).getByRole("button", { name: "Save" }).click();
+  expect((await sent).postDataJSON()).toMatchObject({ notifications: null });
+  await expect(message(page)).toHaveText("Saved.");
+  expect((await stored(published!.id)).notifications).toBeNull();
+});
+
+test("a window shorter than the refresh interval and a floor beyond the stops are pointed out straight away", async ({ page }) => {
+  const [published] = await seed({
+    name: "Gender violence",
+    description: "",
+    characteristics: [severity],
+    weightingFunction: perThousand,
+    categoryId: (await seedCategories("Violence"))[0]!.id,
+    status: "published",
+    indexColorStops: [0, 5, 10],
+    notifications: { threshold: 1, windowMinutes: 120, floorStop: 2 },
+  });
+  await signIn(page, `/admin/phenomena/${published!.id}`);
+
+  await refresh(page).getByLabel("Refresh every").fill("3");
+  await expect(notifications(page).getByText("Use a window of at least the refresh interval, 3 hours, or there is nothing to compare with.")).toBeVisible();
+  await expect(notifications(page).getByLabel("Within")).toHaveAttribute("aria-invalid", "true");
+  await refresh(page).getByLabel("Refresh every").fill("1");
+
+  await colours(page).getByRole("button", { name: "Remove the reddest stop" }).click();
+  await expect(notifications(page).getByText("That colour stop is no longer in the scale. Choose another floor.")).toBeVisible();
+  await expect(notifications(page).getByRole("radio", { name: "Stop 3, no longer in the scale" })).toBeChecked();
+  await expect(saveBar(page).getByRole("button", { name: "Save" })).toBeDisabled();
+
+  await notifications(page).getByRole("radio", { name: /Reddest/ }).check();
+  await expect(notifications(page).getByText("That colour stop is no longer in the scale. Choose another floor.")).toHaveCount(0);
+  await expect(saveBar(page).getByRole("button", { name: "Save" })).toBeEnabled();
+});
+
+test("without colour stops the floor cannot be picked, and removing them under a floor is pointed out", async ({ page }) => {
+  const [draft] = await seed({ name: "Gender violence", description: "", characteristics: [severity], weightingFunction: perThousand });
+  await signIn(page, `/admin/phenomena/${draft!.id}`);
+  await notifications(page).getByLabel("Send notifications").check();
+  await expect(notifications(page).getByRole("radio", { name: "Any level" })).toBeDisabled();
+  await expect(notifications(page).getByText("Needs a colour scale. Add one below to pick a floor.")).toBeVisible();
+  await expect(notifications(page).getByTestId("worse-text")).toHaveText("Worse means towards the reddest colour stop. Set a colour scale below to give it a direction.");
+
+  await colours(page).getByRole("button", { name: "Add a colour scale" }).click();
+  await colours(page).getByLabel("Greenest", { exact: true }).fill("0");
+  await colours(page).getByLabel("Reddest", { exact: true }).fill("10");
+  await notifications(page).getByRole("radio", { name: /Reddest/ }).check();
+  await colours(page).getByRole("button", { name: "Remove the colour scale" }).click();
+  await expect(notifications(page).getByText("The floor is a colour stop, and there is no colour scale. Choose no floor, or add a colour scale.")).toBeVisible();
+
+  await notifications(page).getByRole("radio", { name: "Any level" }).check();
+  await expect(notifications(page).getByRole("radio", { name: "Any level" })).toBeDisabled();
+});
+
+test("the API refusing notifications points at the field it names", async ({ page }) => {
+  const [published] = await seed({
+    name: "Gender violence",
+    description: "",
+    characteristics: [severity],
+    weightingFunction: perThousand,
+    categoryId: (await seedCategories("Violence"))[0]!.id,
+    status: "published",
+    notifications: { threshold: 1, windowMinutes: 1440, floorStop: 1 },
+  });
+  await signIn(page, `/admin/phenomena/${published!.id}`);
+
+  await mock("phenomenon-failure", { status: 400, code: "notification_window_too_short", details: { path: "/refreshIntervalMinutes" } } satisfies PhenomenonFailure);
+  await refresh(page).getByLabel("Refresh every").fill("2");
+  await saveBar(page).getByRole("button", { name: "Save" }).click();
+  await expect(refresh(page).getByText("The notification window is shorter than the refresh interval.")).toBeVisible();
+
+  await mock("phenomenon-failure", { status: 400, code: "invalid_notification_floor", details: { path: "/notifications/floorStop" } } satisfies PhenomenonFailure);
+  await notifications(page).getByLabel("Worsens by at least").fill("2");
+  await saveBar(page).getByRole("button", { name: "Save" }).click();
+  await expect(notifications(page).getByText("The notification floor is not one of the colour stops.")).toBeVisible();
+});
+
+test("notifications are first turned on with a window of 1 day, or the refresh interval when it is longer", async ({ page }) => {
+  const [published] = await seed({ name: "Gender violence", description: "", characteristics: [severity], weightingFunction: perThousand, categoryId: (await seedCategories("Violence"))[0]!.id, status: "published" });
+  await signIn(page, `/admin/phenomena/${published!.id}`);
+
+  await refresh(page).getByLabel("Refresh every").fill("3");
+  await refresh(page).getByLabel("Unit").selectOption("days");
+  await notifications(page).getByLabel("Send notifications").check();
+  await expect(notifications(page).getByLabel("Within")).toHaveValue("3");
+  await expect(notifications(page).getByLabel("Window unit")).toHaveValue("days");
+
+  // Nobody typed a window yet, so back to 1 hour it follows the interval again.
+  await notifications(page).getByLabel("Send notifications").uncheck();
+  await refresh(page).getByLabel("Refresh every").fill("1");
+  await refresh(page).getByLabel("Unit").selectOption("hours");
+  await notifications(page).getByLabel("Send notifications").check();
+  await expect(notifications(page).getByLabel("Within")).toHaveValue("1");
+  await expect(notifications(page).getByLabel("Window unit")).toHaveValue("days");
+
+  // A window typed by the admin stays, whatever the interval.
+  await notifications(page).getByLabel("Within").fill("6");
+  await notifications(page).getByLabel("Window unit").selectOption("hours");
+  await notifications(page).getByLabel("Send notifications").uncheck();
+  await refresh(page).getByLabel("Refresh every").fill("3");
+  await refresh(page).getByLabel("Unit").selectOption("days");
+  await notifications(page).getByLabel("Send notifications").check();
+  await expect(notifications(page).getByLabel("Within")).toHaveValue("6");
+  await expect(notifications(page).getByLabel("Window unit")).toHaveValue("hours");
+});
+
+test("with a refresh interval longer than 7 days notifications cannot be turned on, and those already on are pointed out", async ({ page }) => {
+  const [off] = await seed({ name: "Gender violence", description: "", characteristics: [severity], weightingFunction: perThousand, categoryId: (await seedCategories("Violence"))[0]!.id, status: "published" });
+  await signIn(page, `/admin/phenomena/${off!.id}`);
+  await refresh(page).getByLabel("Refresh every").fill("10");
+  await refresh(page).getByLabel("Unit").selectOption("days");
+  await expect(notifications(page).getByLabel("Send notifications")).toBeDisabled();
+  await expect(notifications(page).getByText("Notifications need a refresh interval of 7 days or less.")).toBeVisible();
+
+  const [on] = await seed({
+    name: "Robbery",
+    description: "",
+    characteristics: [severity],
+    weightingFunction: perThousand,
+    categoryId: off!.categoryId!,
+    status: "published",
+    notifications: { threshold: 1, windowMinutes: 10_080 },
+  });
+  await page.goto(`/admin/phenomena/${on!.id}`);
+  await refresh(page).getByLabel("Refresh every").fill("10");
+  await refresh(page).getByLabel("Unit").selectOption("days");
+  await expect(notifications(page).getByText("Use a window of at least the refresh interval, 10 days, or there is nothing to compare with.")).toBeVisible();
+  await expect(saveBar(page).getByRole("button", { name: "Save" })).toBeDisabled();
+  // Still on, so it can be turned off.
+  await expect(notifications(page).getByLabel("Send notifications")).toBeEnabled();
 });

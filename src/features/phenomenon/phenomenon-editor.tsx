@@ -18,6 +18,8 @@ import { findIssues } from "./definition-issues";
 import { NumberField } from "./number-field";
 import { type StopItem, stopItemsOf, stopsOf } from "./index-color-stops";
 import { halfLifeIssue, indexSmoothingOf, restValueIssue, type SmoothingDraft, smoothingOf, smoothingText } from "./index-smoothing";
+import { notificationSettingsOf, type NotificationsDraft, notificationsDraftOf } from "./notification-settings";
+import { NotificationsCard } from "./notifications-card";
 import { failureKey, type PhenomenonFailureKey } from "./phenomenon-copy";
 import { amountOf, type IntervalAmount, intervalText, type IntervalUnit, intervalUnits, minutesOf } from "./refresh-interval";
 import { StatusBadge } from "./status-badge";
@@ -33,9 +35,11 @@ type Change = Omit<PhenomenonChange, "baseRevision"> & {
   refreshIntervalMinutes: number;
   indexSmoothing: IndexSmoothing | null;
   indexColorStops: number[] | null;
+  notifications: NotificationSettings | null;
   categoryId: number | null;
 };
 type IndexSmoothing = components["schemas"]["IndexSmoothing"];
+type NotificationSettings = components["schemas"]["NotificationSettings"];
 type Category = components["schemas"]["Category"];
 
 interface Draft {
@@ -47,11 +51,14 @@ interface Draft {
   refreshInterval: IntervalAmount;
   smoothing: SmoothingDraft;
   colorStops: StopItem[];
+  notifications: NotificationsDraft;
 }
 
 interface Message {
   tone: "ok" | "error";
   text: string;
+  /** The API's error code, when the message is a refusal. */
+  code?: string;
   action?: ReactNode;
 }
 
@@ -68,6 +75,7 @@ function draftOf(phenomenon: Phenomenon): Draft {
     refreshInterval: amountOf(phenomenon.refreshIntervalMinutes),
     smoothing: smoothingOf(phenomenon.indexSmoothing),
     colorStops: stopItemsOf(phenomenon.indexColorStops),
+    notifications: notificationsDraftOf(phenomenon.notifications),
   };
 }
 
@@ -86,6 +94,7 @@ function changeOf(draft: Draft): Change {
     refreshIntervalMinutes: minutesOf(draft.refreshInterval),
     indexSmoothing: indexSmoothingOf(draft.smoothing),
     indexColorStops: stopsOf(draft.colorStops),
+    notifications: notificationSettingsOf(draft.notifications),
   };
 }
 
@@ -99,6 +108,8 @@ function changeOfSaved(phenomenon: Phenomenon): Change {
     refreshIntervalMinutes: phenomenon.refreshIntervalMinutes,
     indexSmoothing: phenomenon.indexSmoothing,
     indexColorStops: phenomenon.indexColorStops,
+    // Built the way the draft builds them, so the comparison does not depend on key order.
+    notifications: notificationSettingsOf(notificationsDraftOf(phenomenon.notifications)),
   };
 }
 
@@ -124,13 +135,18 @@ export function PhenomenonEditor({ initial, categories: initialCategories }: { i
   const dirty = JSON.stringify(definition) !== JSON.stringify(changeOfSaved(saved));
   const allIssues = useMemo(() => findIssues(definition, saved.status, definitionT), [definition, saved.status, definitionT]);
   // Problems in the function follow from other edits, such as retiring a characteristic it
-  // uses, so they show straight away.
+  // uses, and so do those of the notifications marked `follows`, such as a window left shorter
+  // than a new refresh interval, so they show straight away.
   const issues = useMemo(
-    () => new Map(allIssues.filter((issue) => triedToSave || issue.path.startsWith("/weightingFunction")).map((issue) => [issue.path, issue.message])),
+    () => new Map(allIssues.filter((issue) => triedToSave || issue.follows || issue.path.startsWith("/weightingFunction")).map((issue) => [issue.path, issue.message])),
     [allIssues, triedToSave],
   );
+  /** The issue at a path, or the API's refusal when it pointed there. */
+  const issueAt = (path: string) => issues.get(path) ?? (problemPath === path ? message?.text : undefined);
   const nameIssue = issues.get("/name");
-  const intervalIssue = issues.get("/refreshIntervalMinutes");
+  // The API points a notification window left too short by a new interval at the interval.
+  const intervalIssue =
+    issues.get("/refreshIntervalMinutes") ?? (problemPath === "/refreshIntervalMinutes" && message?.code === "notification_window_too_short" ? message.text : undefined);
   const categoryIssue = issues.get("/categoryId") ?? (problemPath === "/categoryId" ? message?.text : undefined);
   const halfLifeIssueText = issues.get("/indexSmoothing/halfLifeMinutes");
   const restIssue = issues.get("/indexSmoothing/restValue");
@@ -151,6 +167,7 @@ export function PhenomenonEditor({ initial, categories: initialCategories }: { i
     setMessage({
       tone: "error",
       text: failures(failureKey(failure, fallback)),
+      code: failure.code,
       ...(failure.code === "phenomenon_revision_conflict" && {
         action: (
           <button type="button" className={ui.button} onClick={() => void loadLatest()}>
@@ -383,6 +400,21 @@ export function PhenomenonEditor({ initial, categories: initialCategories }: { i
             onChange={(smoothing) => change({ smoothing })}
           />
         </section>
+
+        <NotificationsCard
+          value={draft.notifications}
+          settings={definition.notifications}
+          stops={definition.indexColorStops}
+          weightingFunction={draft.weightingFunction}
+          characteristics={definition.characteristics}
+          smoothed={definition.indexSmoothing !== null}
+          refreshIntervalMinutes={definition.refreshIntervalMinutes}
+          thresholdIssue={issueAt("/notifications/threshold")}
+          windowIssue={issueAt("/notifications/windowMinutes")}
+          floorIssue={issueAt("/notifications/floorStop")}
+          disabled={busy}
+          onChange={(notifications) => change({ notifications })}
+        />
 
         <section className={styles.card} aria-labelledby="colours-title">
           <div>
