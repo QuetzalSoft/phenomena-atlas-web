@@ -44,7 +44,7 @@
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
       "rootUrl": "http://localhost:3200",
-      "baseUrl": "/account",
+      "baseUrl": "/auth/refresh",
       "redirectUris": [
         "http://localhost:3200/*"
       ],

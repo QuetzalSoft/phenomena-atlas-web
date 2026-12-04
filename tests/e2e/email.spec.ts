@@ -95,8 +95,12 @@ test("someone changes their email from their profile, and it changes once they f
   await page.goto(await linkInMailTo(newEmail, "Verify new email"));
   await expect(page.getByRole("heading", { name: "Email updated" })).toBeVisible();
 
-  // Signing in again carries the new email to the app.
-  await page.goto("/account");
+  // Going back refreshes the session, so the app shows the new email at once.
+  await page.getByRole("link", { name: /Back to Application/ }).click();
+  await expect(page).toHaveURL("/account");
+  await expect(page.getByLabel("Email")).toHaveValue(newEmail);
+
+  // And signing in again keeps it.
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.goto("/account");
   await page.locator("#username").fill(person.username);
