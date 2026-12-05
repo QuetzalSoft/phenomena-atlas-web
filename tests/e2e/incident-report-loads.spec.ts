@@ -99,6 +99,31 @@ test("the same file is refused the second time", async ({ page }) => {
   await expect(page.getByTestId("load-failure")).toContainText("A file with the same content was already loaded into this phenomenon.");
 });
 
+test("says the index history is up to date when no rebuild waits", async ({ page }) => {
+  await seed(genderViolence);
+  await signIn(page, "/reports/load?phenomenon=1");
+
+  await expect(page.getByTestId("history-rebuild")).toContainText("The index history is up to date.");
+});
+
+test("follows the rebuild of the index history after a load of past reports", async ({ page }) => {
+  await seed(genderViolence);
+  await signIn(page, "/reports/load?phenomenon=1");
+  await chooseFile(page, csv(header, "1,2026-11-01,,1,", "3,2026-11-02,,1,"));
+  await page.getByTestId("load-submit").click();
+  await expect(page.getByTestId("load-done")).toBeVisible();
+
+  const rebuild = page.getByTestId("history-rebuild");
+  await expect(rebuild).toContainText("will be rebuilt from November 1, 2026");
+  await expect(rebuild).toHaveAttribute("data-state", "waiting");
+
+  // The page asks again every few seconds while the rebuild is not done.
+  await mock("history-rebuild", { phenomenonId: 1, state: "running", from: "2026-11-01" });
+  await expect(rebuild).toContainText("is being rebuilt from November 1, 2026", { timeout: 15_000 });
+  await mock("history-rebuild", { phenomenonId: 1, state: "up_to_date" });
+  await expect(rebuild).toContainText("The index history is up to date.", { timeout: 15_000 });
+});
+
 test("asks for a file before loading", async ({ page }) => {
   await seed(genderViolence);
   await signIn(page, "/reports/load?phenomenon=1");

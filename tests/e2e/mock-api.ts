@@ -113,9 +113,12 @@ let nextReportId = 1;
 let reportFailure: ReportFailure | undefined;
 /** The files loaded so far, by phenomenon id: the same file is refused a second time. */
 let loadedFiles = new Map<number, Set<string>>();
+/** The rebuilds of an index history that wait or run, by phenomenon id; none means it is up to date. */
+let rebuilds = new Map<number, { state: "waiting" | "running"; from: string }>();
 
 function resetReports() {
   loadedFiles = new Map();
+  rebuilds = new Map();
   reports = [];
   nextReportId = 1;
   reportFailure = undefined;
@@ -490,6 +493,15 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
     }));
     return send(response, 200, {});
   }
+  if (route === "POST /__mock/history-rebuild") {
+    const { phenomenonId, state, from } = await readJson<{ phenomenonId: number; state: "up_to_date" | "waiting" | "running"; from?: string }>(request);
+    if (state === "up_to_date") {
+      rebuilds.delete(phenomenonId);
+    } else {
+      rebuilds.set(phenomenonId, { state, from: from ?? "2026-11-01" });
+    }
+    return send(response, 200, {});
+  }
   if (route === "POST /__mock/roles") {
     rolesByUsername = new Map(Object.entries(await readJson<Record<string, Role>>(request)));
     return send(response, 200, {});
@@ -647,8 +659,9 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
   const phenomenonRoute = url.pathname.match(/^\/phenomena(?:\/(\d+)(\/status|\/index|\/index\/history|\/index\/history\/\d+)?)?$/);
   const reportRoute = url.pathname.match(/^\/phenomena\/(\d+)\/incident-reports$/);
   const loadRoute = url.pathname.match(/^\/phenomena\/(\d+)\/incident-report-loads(\/template)?$/);
+  const rebuildRoute = url.pathname.match(/^\/phenomena\/(\d+)\/index\/history-rebuild$/);
   const categoryRoute = url.pathname.match(/^\/categories(?:\/(\d+))?$/);
-  if (!url.pathname.startsWith("/accounts") && !url.pathname.startsWith("/region-partition/") && !phenomenonRoute && !reportRoute && !loadRoute && !categoryRoute) {
+  if (!url.pathname.startsWith("/accounts") && !url.pathname.startsWith("/region-partition/") && !phenomenonRoute && !reportRoute && !loadRoute && !rebuildRoute && !categoryRoute) {
     return fail(response, 404, "not_found", "Not declared by the mock.");
   }
 
@@ -773,6 +786,17 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
     return send(response, 204);
   }
 
+  if (rebuildRoute && request.method === "GET") {
+    if (me.role === "user") {
+      return fail(response, 403, "forbidden", "Analysts only.");
+    }
+    const phenomenon = phenomena.find((candidate) => candidate.id === Number(rebuildRoute[1]));
+    if (!phenomenon || (phenomenon.status !== "published" && me.role !== "admin")) {
+      return fail(response, 404, "phenomenon_not_found", "No such phenomenon.");
+    }
+    return send(response, 200, rebuilds.get(phenomenon.id) ?? { state: "up_to_date" });
+  }
+
   if (loadRoute) {
     if (me.role === "user") {
       return fail(response, 403, "forbidden", "Analysts only.");
@@ -824,6 +848,12 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
       }
       seen.add(text);
       loadedFiles.set(phenomenon.id, seen);
+      // Reports about the past ask for a rebuild of the index history, from the earliest day.
+      const earliest = rows.map((cells) => cells[dayColumn] ?? "").reduce((first, day) => (day < first ? day : first));
+      if (earliest < today) {
+        const waiting = rebuilds.get(phenomenon.id);
+        rebuilds.set(phenomenon.id, { state: waiting?.state ?? "waiting", from: waiting && waiting.from < earliest ? waiting.from : earliest });
+      }
       const createdAt = new Date().toISOString();
       for (const cells of rows) {
         const region = current.get(Number(cells[regionColumn]))!;

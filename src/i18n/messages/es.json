@@ -870,6 +870,12 @@
     "done": "{count, plural, one {Se cargó # reporte} other {Se cargaron # reportes}} en {phenomenon}.",
     "seeMine": "Ver tus reportes",
     "loadAnother": "Cargar otro archivo",
+    "rebuildTitle": "Historial del índice",
+    "rebuild": {
+      "up_to_date": "El historial del índice está al día.",
+      "waiting": "El historial del índice se reconstruirá desde el {date} para incluir los reportes cargados. Empieza en unos momentos.",
+      "running": "Se está reconstruyendo el historial del índice desde el {date}. Los mapas anteriores pueden cambiar hasta que termine."
+    },
     "problemsTitle": "No se cargó nada",
     "problemsLead": "Estas filas del archivo necesitan corregirse. Corrígelas y carga el archivo de nuevo.",
     "problemsTruncated": "Hay más problemas que los listados aquí. Corrige estos primero y carga el archivo de nuevo.",

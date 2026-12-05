@@ -1,8 +1,8 @@
 "use client";
 
 import type { components } from "@quetzalsoft/phenomena-atlas-contract";
-import { useMutation } from "@tanstack/react-query";
-import { useTranslations } from "next-intl";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useFormatter, useTranslations } from "next-intl";
 import Link from "next/link";
 import { parseAsInteger, useQueryState } from "nuqs";
 import { useRef, useState } from "react";
@@ -16,6 +16,11 @@ import styles from "./incident-report.module.css";
 
 type Phenomenon = components["schemas"]["Phenomenon"];
 type IncidentReportLoad = components["schemas"]["IncidentReportLoad"];
+
+/** How often the state of an index history rebuild is asked again while one waits or runs. */
+const rebuildPollMs = 4000;
+
+const rebuildKey = (phenomenonId: number) => ["index-history-rebuild", phenomenonId] as const;
 
 /** The most a file may weigh (ADR 0031). The API checks it too; this saves sending it. */
 const maxFileBytes = 5 * 1024 * 1024;
@@ -58,6 +63,7 @@ export function LoadForm({ phenomena }: { phenomena: Phenomenon[] }) {
 function LoadFile({ phenomenon }: { phenomenon: Phenomenon }) {
   const t = useTranslations("ReportLoad");
   const api = useSessionApi();
+  const queryClient = useQueryClient();
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File>();
   const [triedToLoad, setTriedToLoad] = useState(false);
@@ -77,6 +83,8 @@ function LoadFile({ phenomenon }: { phenomenon: Phenomenon }) {
       );
     },
     onSuccess: () => {
+      // A load of past reports asks for a rebuild of the index history: ask where it stands.
+      void queryClient.invalidateQueries({ queryKey: rebuildKey(phenomenon.id) });
       setFile(undefined);
       setTriedToLoad(false);
       if (input.current) {
@@ -120,6 +128,7 @@ function LoadFile({ phenomenon }: { phenomenon: Phenomenon }) {
           <Link href="/reports/mine" className={`${ui.button} ${form.primary}`}>{t("seeMine")}</Link>
           <button type="button" className={ui.button} onClick={() => send.reset()}>{t("loadAnother")}</button>
         </div>
+        <HistoryRebuildStatus phenomenonId={phenomenon.id} />
       </section>
     );
   }
@@ -127,6 +136,7 @@ function LoadFile({ phenomenon }: { phenomenon: Phenomenon }) {
   const refused = send.isError ? problemsOf(send.error) : undefined;
   return (
     <>
+      <HistoryRebuildStatus phenomenonId={phenomenon.id} />
       <section className={styles.card} aria-labelledby="load-file-title">
         <h2 id="load-file-title" className={styles.cardTitle}>{t("fileTitle")}</h2>
         <p className={styles.muted}>{t("fileHint")}</p>
@@ -214,6 +224,33 @@ function LoadFile({ phenomenon }: { phenomenon: Phenomenon }) {
         </section>
       )}
     </>
+  );
+}
+
+/**
+ * Where the rebuild of the phenomenon's index history stands (ADR 0032): a load of reports from
+ * the past makes the API recompute the history in the background. Asked again every few seconds
+ * while one waits or runs; says nothing if the state cannot be read.
+ */
+function HistoryRebuildStatus({ phenomenonId }: { phenomenonId: number }) {
+  const t = useTranslations("ReportLoad");
+  const format = useFormatter();
+  const api = useSessionApi();
+  const status = useQuery({
+    queryKey: rebuildKey(phenomenonId),
+    queryFn: () => call(() => api.GET("/phenomena/{phenomenonId}/index/history-rebuild", { params: { path: { phenomenonId } } })),
+    refetchInterval: (query) => (query.state.data?.state === "up_to_date" ? false : rebuildPollMs),
+  });
+  if (!status.data) {
+    return null;
+  }
+  const { state, from } = status.data;
+  const date = from ? format.dateTime(new Date(`${from}T00:00:00Z`), { dateStyle: "long", timeZone: "UTC" }) : "";
+  return (
+    <div className={styles.muted} data-testid="history-rebuild" data-state={state}>
+      <h3 className={styles.cardTitle}>{t("rebuildTitle")}</h3>
+      <p role="status">{t(`rebuild.${state}`, { date })}</p>
+    </div>
   );
 }
 
