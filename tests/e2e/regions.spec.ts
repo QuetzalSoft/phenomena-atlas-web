@@ -88,9 +88,12 @@ test("an admin splits a region and saves the new version", async ({ page }) => {
   await clickMap(page, ...centro);
   await selected(page).getByRole("button", { name: "Split" }).click();
 
-  // A line across Centro from north to south, a quarter of the way in, past both edges.
+  // A line across Centro from north to south, a quarter of the way in, past both edges. The
+  // north end must stay above the drawing toolbar, which floats at the top of the map and
+  // swallows clicks. The south end must stay inside the window: the map can end below its
+  // bottom edge, as it does when the header takes two lines, and a click there is lost.
   await clickMap(page, -103.3875, 20.71);
-  await clickMap(page, -103.3875, 20.59);
+  await clickMap(page, -103.3875, 20.597);
   await page.getByRole("toolbar", { name: "Drawing" }).getByRole("button", { name: "Finish" }).click();
 
   const form = selected(page);

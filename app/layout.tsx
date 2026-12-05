@@ -6,6 +6,7 @@ import { LanguageSelect } from "@/components/language-select";
 import { NavLink } from "@/components/nav-link";
 import { SiteHeader } from "@/components/site-header";
 import { AccountMenu } from "@/features/account/account-menu";
+import { roleAtLeast } from "@/features/account/role";
 import { auth } from "@/lib/auth";
 import { getViewer } from "@/lib/api/server";
 import { Providers } from "./providers";
@@ -24,6 +25,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   ]);
   const signedIn = viewer.state === "signed-in";
   const isAdmin = signedIn && viewer.account.role === "admin";
+  const isAnalyst = signedIn && roleAtLeast(viewer.account.role, "analyst");
 
   return (
     <html lang={locale}>
@@ -36,6 +38,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                   <NavLink href="/dashboard">{t("systemStatus")}</NavLink>
                   {signedIn && <NavLink href="/reports/new">{t("fileReport")}</NavLink>}
                   {signedIn && <NavLink href="/reports/mine">{t("myReports")}</NavLink>}
+                  {isAnalyst && <NavLink href="/reports/load">{t("loadReports")}</NavLink>}
                   {isAdmin && <NavLink href="/admin/accounts">{t("accounts")}</NavLink>}
                   {isAdmin && <NavLink href="/admin/regions">{t("regions")}</NavLink>}
                   {isAdmin && <NavLink href="/admin/phenomena">{t("phenomena")}</NavLink>}

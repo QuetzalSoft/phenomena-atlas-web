@@ -9,7 +9,8 @@
     "phenomena": "Fenómenos",
     "fileReport": "Presentar un reporte",
     "myReports": "Mis reportes",
-    "categories": "Categorías"
+    "categories": "Categorías",
+    "loadReports": "Cargar reportes"
   },
   "Auth": {
     "signIn": "Iniciar sesión",
@@ -25,7 +26,8 @@
   "Notice": {
     "sessionExpiredTitle": "Tu sesión ha expirado",
     "apiDidNotAnswerTitle": "La API no respondió",
-    "adminRequiredTitle": "Esta página requiere el rol de administrador"
+    "adminRequiredTitle": "Esta página requiere el rol de administrador",
+    "analystRequiredTitle": "Esta página requiere el rol de analista"
   },
   "Gate": {
     "signInAgainTo": "Inicia sesión de nuevo para {what}.",
@@ -38,10 +40,12 @@
       "changeRegions": "cambiar las regiones",
       "seeYourReports": "ver tus reportes",
       "fileReport": "presentar un reporte",
-      "seeYourNotifications": "ver tus notificaciones"
+      "seeYourNotifications": "ver tus notificaciones",
+      "loadReports": "cargar reportes desde un archivo"
     },
     "signedInUnknown": "No se pudo cargar tu cuenta, así que ahora no puedes {what}. Recarga la página para intentarlo de nuevo.",
-    "signInAgain": "Inicia sesión de nuevo"
+    "signInAgain": "Inicia sesión de nuevo",
+    "onlyAnalysts": "Solo los analistas y los administradores pueden {what}. Pide ayuda a un administrador si necesitas otro rol."
   },
   "Account": {
     "metaTitle": "Tu cuenta",
@@ -840,5 +844,66 @@
     "failed": "No se pudieron detener las alertas. Inténtalo de nuevo.",
     "unreachable": "La API no respondió. Revisa tu conexión e inténtalo de nuevo.",
     "manage": "Administrar tus alertas"
+  },
+  "ReportLoad": {
+    "meta": "Cargar reportes desde un archivo",
+    "eyebrow": "Reportes de incidentes",
+    "title": "Cargar reportes desde un archivo",
+    "lead": "Agrega muchos reportes a la vez desde un archivo CSV. Primero se revisa todo el archivo: si alguna fila está mal, no se carga nada. Los reportes cuentan para el índice desde su siguiente cálculo y tú eres su autor.",
+    "loadFailedTitle": "No se pudieron cargar los fenómenos",
+    "loadFailedBody": "La API no devolvió los fenómenos. Recarga la página para intentarlo de nuevo.",
+    "emptyTitle": "Aún no hay nada que cargar",
+    "emptyBody": "Ningún fenómeno acepta reportes todavía. Vuelve cuando se publique uno.",
+    "phenomenonTitle": "Fenómeno",
+    "whichPhenomenon": "Fenómeno al que se cargan los reportes",
+    "choosePhenomenon": "Elige un fenómeno",
+    "fileTitle": "Archivo",
+    "fileHint": "CSV en UTF-8, de hasta 5 MiB y 10,000 reportes. Columnas: regionId, occurredOn, description (opcional) y una columna por cada característica del fenómeno.",
+    "downloadTemplate": "Descargar la plantilla",
+    "downloadRegions": "Descargar la lista de regiones",
+    "downloadFailed": "La descarga falló. Inténtalo de nuevo.",
+    "file": "Archivo CSV",
+    "noFile": "Elige primero un archivo.",
+    "load": "Cargar el archivo",
+    "loading": "Cargando…",
+    "doneTitle": "Reportes cargados",
+    "done": "{count, plural, one {Se cargó # reporte} other {Se cargaron # reportes}} en {phenomenon}.",
+    "seeMine": "Ver tus reportes",
+    "loadAnother": "Cargar otro archivo",
+    "problemsTitle": "No se cargó nada",
+    "problemsLead": "Estas filas del archivo necesitan corregirse. Corrígelas y carga el archivo de nuevo.",
+    "problemsTruncated": "Hay más problemas que los listados aquí. Corrige estos primero y carga el archivo de nuevo.",
+    "row": "Fila",
+    "column": "Columna",
+    "problem": "Problema",
+    "problems": {
+      "region_not_found": "La región no forma parte del mapa actual.",
+      "occurred_in_future": "El día es posterior a hoy.",
+      "missing_characteristic_value": "Falta una respuesta obligatoria.",
+      "unknown_characteristic": "El fenómeno no tiene esa característica.",
+      "characteristic_retired": "La característica está retirada y ya no admite respuestas.",
+      "invalid_characteristic_value": "La respuesta no es válida para esta característica.",
+      "number_out_of_range": "El número está fuera del rango permitido.",
+      "text_too_long": "El texto es demasiado largo.",
+      "unknown_choice_option": "El fenómeno no tiene esa opción.",
+      "choice_option_retired": "La opción está retirada y ya no admite respuestas.",
+      "invalid_request": "El valor no es válido.",
+      "invalid_region_id": "El id de la región debe ser un número entero.",
+      "invalid_occurred_on": "El día debe ser una fecha escrita como AAAA-MM-DD.",
+      "other": "Este valor no es válido."
+    },
+    "failure": {
+      "unreachable": "La API no respondió. Revisa tu conexión e inténtalo de nuevo.",
+      "invalid_csv_file": "El archivo no es una tabla con la forma que pide el fenómeno. Descarga la plantilla y compara sus columnas con las de tu archivo.",
+      "invalid_csv_file_row": "El archivo no es una tabla con la forma que pide el fenómeno (ver la línea {row}). Descarga la plantilla y compara sus columnas con las de tu archivo.",
+      "file_too_large": "El archivo pesa más de 5 MiB. Divídelo en varios archivos.",
+      "too_many_rows": "El archivo tiene más de 10,000 reportes. Divídelo en varios archivos.",
+      "incident_report_load_duplicate": "Ya se cargó en este fenómeno un archivo con el mismo contenido.",
+      "phenomenon_not_found": "Este fenómeno ya no existe. Elige otro.",
+      "phenomenon_not_accepting_reports": "Este fenómeno no está publicado, así que no acepta reportes.",
+      "forbidden": "Tu rol no permite cargar reportes.",
+      "unauthorized": "Tu sesión ha expirado. Inicia sesión de nuevo para cargar el archivo.",
+      "other": "No se pudo cargar el archivo. Inténtalo de nuevo."
+    }
   }
 }
