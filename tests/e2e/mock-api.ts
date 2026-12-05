@@ -94,6 +94,8 @@ const port = Number(process.env.MOCK_API_PORT ?? 8100);
 const webOrigin = process.env.WEB_ORIGIN ?? "http://localhost:3200";
 /** Usernames that get the admin role on their first call, as the seeded first admin does. */
 const admins = new Set(["admin"]);
+/** Roles a test gives to usernames before they first sign in, by username. Cleared on reset. */
+let rolesByUsername = new Map<string, Role>();
 
 let mode: HealthMode = "ok";
 let roleChangeFailure: RoleChangeFailure | undefined;
@@ -109,8 +111,11 @@ let accounts: { subject: string; account: Account }[] = [];
 let reports: { authorId: string; report: IncidentReport }[] = [];
 let nextReportId = 1;
 let reportFailure: ReportFailure | undefined;
+/** The files loaded so far, by phenomenon id: the same file is refused a second time. */
+let loadedFiles = new Map<number, Set<string>>();
 
 function resetReports() {
+  loadedFiles = new Map();
   reports = [];
   nextReportId = 1;
   reportFailure = undefined;
@@ -319,6 +324,28 @@ async function readJson<T>(request: IncomingMessage): Promise<T> {
   return JSON.parse(raw || "{}") as T;
 }
 
+async function readText(request: IncomingMessage): Promise<string> {
+  let raw = "";
+  for await (const chunk of request) {
+    raw += (chunk as Buffer).toString();
+  }
+  return raw;
+}
+
+/** The mock reads simple CSV only: no quoted cells. The API's own tests cover the format. */
+function parseSimpleCsv(text: string): string[][] {
+  return text
+    .replace(/^\uFEFF/u, "")
+    .split(/\r\n|\n|\r/u)
+    .filter((line) => line.trim() !== "")
+    .map((line) => line.split(","));
+}
+
+function sendCsv(response: ServerResponse, body: string) {
+  response.writeHead(200, { "content-type": "text/csv; charset=utf-8", "access-control-allow-origin": webOrigin });
+  response.end(body);
+}
+
 interface Claims {
   sub: string;
   preferred_username?: string;
@@ -347,7 +374,9 @@ function claimsOf(request: IncomingMessage): Claims | undefined {
 function accountOf(claims: Claims): Account {
   let entry = accounts.find((candidate) => candidate.subject === claims.sub);
   if (!entry) {
-    const role: Role = claims.preferred_username && admins.has(claims.preferred_username) ? "admin" : "user";
+    const role: Role =
+      (claims.preferred_username && rolesByUsername.get(claims.preferred_username)) ||
+      (claims.preferred_username && admins.has(claims.preferred_username) ? "admin" : "user");
     entry = { subject: claims.sub, account: { id: randomUUID(), role, locale: "en", createdAt: new Date().toISOString() } };
     accounts.push(entry);
   }
@@ -440,6 +469,7 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
     profileFailure = undefined;
     localeFailure = undefined;
     edited = new Set();
+    rolesByUsername = new Map();
     resetRegions();
     resetPhenomena();
     resetCategories();
@@ -458,6 +488,10 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
         createdAt: at ?? new Date(createdAt + index * 60_000).toISOString(),
       },
     }));
+    return send(response, 200, {});
+  }
+  if (route === "POST /__mock/roles") {
+    rolesByUsername = new Map(Object.entries(await readJson<Record<string, Role>>(request)));
     return send(response, 200, {});
   }
   if (route === "POST /__mock/locale-failure") {
@@ -612,8 +646,9 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
 
   const phenomenonRoute = url.pathname.match(/^\/phenomena(?:\/(\d+)(\/status|\/index|\/index\/history|\/index\/history\/\d+)?)?$/);
   const reportRoute = url.pathname.match(/^\/phenomena\/(\d+)\/incident-reports$/);
+  const loadRoute = url.pathname.match(/^\/phenomena\/(\d+)\/incident-report-loads(\/template)?$/);
   const categoryRoute = url.pathname.match(/^\/categories(?:\/(\d+))?$/);
-  if (!url.pathname.startsWith("/accounts") && !url.pathname.startsWith("/region-partition/") && !phenomenonRoute && !reportRoute && !categoryRoute) {
+  if (!url.pathname.startsWith("/accounts") && !url.pathname.startsWith("/region-partition/") && !phenomenonRoute && !reportRoute && !loadRoute && !categoryRoute) {
     return fail(response, 404, "not_found", "Not declared by the mock.");
   }
 
@@ -650,6 +685,12 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
       return snapshot ? send(response, 200, snapshot.index) : fail(response, 404, "index_snapshot_not_found", "No such snapshot.");
     }
     return send(response, 200, found);
+  }
+
+  // The list of regions is public.
+  if (route === "GET /region-partition/reference") {
+    const lines = versions.at(-1)!.regions.map((region) => `${region.id},${region.properties.name},${region.properties.municipalityCode}`);
+    return sendCsv(response, ["regionId,name,municipalityCode", ...lines].join("\r\n") + "\r\n");
   }
 
   const claims = claimsOf(request);
@@ -730,6 +771,79 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
     }
     subscriptions = subscriptions.filter((entry) => entry !== existing);
     return send(response, 204);
+  }
+
+  if (loadRoute) {
+    if (me.role === "user") {
+      return fail(response, 403, "forbidden", "Analysts only.");
+    }
+    const phenomenon = phenomena.find((candidate) => candidate.id === Number(loadRoute[1]));
+    if (!phenomenon) {
+      return fail(response, 404, "phenomenon_not_found", "No such phenomenon.");
+    }
+    if (loadRoute[2] && request.method === "GET") {
+      const keys = phenomenon.characteristics.filter((characteristic) => !characteristic.retired).map((characteristic) => characteristic.key);
+      return sendCsv(response, `${["regionId", "occurredOn", "description", ...keys].join(",")}\r\n`);
+    }
+    if (!loadRoute[2] && request.method === "POST") {
+      const text = await readText(request);
+      if (reportFailure) {
+        const { status, code, details } = reportFailure;
+        reportFailure = undefined;
+        return send(response, status, { code, message: "Mocked failure.", ...(details && { details }) } satisfies ErrorBody);
+      }
+      if (phenomenon.status !== "published") {
+        return fail(response, 409, "phenomenon_not_accepting_reports", "Not published.");
+      }
+      const seen = loadedFiles.get(phenomenon.id) ?? new Set<string>();
+      if (seen.has(text)) {
+        return fail(response, 409, "incident_report_load_duplicate", "Already loaded.");
+      }
+      const [header, ...rows] = parseSimpleCsv(text);
+      const regionColumn = header?.indexOf("regionId") ?? -1;
+      const dayColumn = header?.indexOf("occurredOn") ?? -1;
+      if (!header || regionColumn < 0 || dayColumn < 0 || rows.length === 0) {
+        return fail(response, 400, "invalid_csv_file", "Not a table of the right shape.");
+      }
+      const current = new Map(versions.at(-1)!.regions.map((region) => [region.id, region]));
+      const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Mexico_City" }).format(new Date());
+      const problems: { row: number; column: string; code: string; message: string }[] = [];
+      rows.forEach((cells, index) => {
+        const row = index + 2;
+        const regionId = Number(cells[regionColumn]);
+        if (!Number.isInteger(regionId)) {
+          problems.push({ row, column: "regionId", code: "invalid_region_id", message: "Not a whole number." });
+        } else if (!current.has(regionId)) {
+          problems.push({ row, column: "regionId", code: "region_not_found", message: "Not in the partition." });
+        } else if ((cells[dayColumn] ?? "") > today) {
+          problems.push({ row, column: "occurredOn", code: "occurred_in_future", message: "After today." });
+        }
+      });
+      if (problems.length > 0) {
+        return send(response, 400, { code: "invalid_incident_report_load", message: "Some rows are wrong.", details: { problems, truncated: false } } satisfies ErrorBody);
+      }
+      seen.add(text);
+      loadedFiles.set(phenomenon.id, seen);
+      const createdAt = new Date().toISOString();
+      for (const cells of rows) {
+        const region = current.get(Number(cells[regionColumn]))!;
+        reports.push({
+          authorId: me.id,
+          report: {
+            id: nextReportId++,
+            phenomenonId: phenomenon.id,
+            phenomenonName: phenomenon.name,
+            regionId: region.id,
+            regionName: region.properties.name,
+            occurredOn: cells[dayColumn] ?? "",
+            values: {},
+            createdAt,
+          },
+        });
+      }
+      return send(response, 201, { id: loadedFiles.size, phenomenonId: phenomenon.id, reportCount: rows.length, createdAt } satisfies components["schemas"]["IncidentReportLoad"]);
+    }
+    return fail(response, 404, "not_found", "Not declared by the mock.");
   }
 
   if (reportRoute && request.method === "POST") {

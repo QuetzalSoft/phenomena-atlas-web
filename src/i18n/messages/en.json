@@ -9,7 +9,8 @@
     "phenomena": "Phenomena",
     "fileReport": "File a report",
     "myReports": "My reports",
-    "categories": "Categories"
+    "categories": "Categories",
+    "loadReports": "Load reports"
   },
   "Auth": {
     "signIn": "Sign in",
@@ -25,7 +26,8 @@
   "Notice": {
     "sessionExpiredTitle": "Your session has expired",
     "apiDidNotAnswerTitle": "The API did not answer",
-    "adminRequiredTitle": "This page needs the admin role"
+    "adminRequiredTitle": "This page needs the admin role",
+    "analystRequiredTitle": "This page needs the analyst role"
   },
   "Gate": {
     "signInAgainTo": "Sign in again to {what}.",
@@ -38,10 +40,12 @@
       "changeRegions": "change the regions",
       "seeYourReports": "see your reports",
       "fileReport": "file a report",
-      "seeYourNotifications": "see your notifications"
+      "seeYourNotifications": "see your notifications",
+      "loadReports": "load reports from a file"
     },
     "signedInUnknown": "Your account could not be loaded, so you cannot {what} right now. Reload the page to try again.",
-    "signInAgain": "Sign in again"
+    "signInAgain": "Sign in again",
+    "onlyAnalysts": "Only analysts and admins can {what}. Ask an admin if you need a different role."
   },
   "Account": {
     "metaTitle": "Your account",
@@ -840,5 +844,66 @@
     "failed": "The alerts could not be stopped. Try again.",
     "unreachable": "The API did not answer. Check your connection and try again.",
     "manage": "Manage your alerts"
+  },
+  "ReportLoad": {
+    "meta": "Load reports from a file",
+    "eyebrow": "Incident reports",
+    "title": "Load reports from a file",
+    "lead": "Add many reports at once from a CSV file. The whole file is checked first: if any row is wrong, nothing is loaded. The reports count toward the index from its next computation, and you are their author.",
+    "loadFailedTitle": "The phenomena could not be loaded",
+    "loadFailedBody": "The API did not return the phenomena. Reload the page to try again.",
+    "emptyTitle": "There is nothing to load yet",
+    "emptyBody": "No phenomenon accepts reports yet. Come back when one is published.",
+    "phenomenonTitle": "Phenomenon",
+    "whichPhenomenon": "Phenomenon to load reports into",
+    "choosePhenomenon": "Choose a phenomenon",
+    "fileTitle": "File",
+    "fileHint": "UTF-8 CSV, up to 5 MiB and 10,000 reports. Columns: regionId, occurredOn, description (optional) and one column for each characteristic of the phenomenon.",
+    "downloadTemplate": "Download the template",
+    "downloadRegions": "Download the list of regions",
+    "downloadFailed": "The download failed. Try again.",
+    "file": "CSV file",
+    "noFile": "Choose a file first.",
+    "load": "Load the file",
+    "loading": "Loading…",
+    "doneTitle": "Reports loaded",
+    "done": "{count, plural, one {# report was} other {# reports were}} loaded into {phenomenon}.",
+    "seeMine": "See your reports",
+    "loadAnother": "Load another file",
+    "problemsTitle": "Nothing was loaded",
+    "problemsLead": "These rows of the file need a fix. Correct them and load the file again.",
+    "problemsTruncated": "There are more problems than the ones listed here. Fix these first and load the file again.",
+    "row": "Row",
+    "column": "Column",
+    "problem": "Problem",
+    "problems": {
+      "region_not_found": "The region is not part of the current map.",
+      "occurred_in_future": "The day is after today.",
+      "missing_characteristic_value": "A required answer is missing.",
+      "unknown_characteristic": "The phenomenon has no such characteristic.",
+      "characteristic_retired": "The characteristic is retired and takes no new answers.",
+      "invalid_characteristic_value": "The answer is not valid for this characteristic.",
+      "number_out_of_range": "The number is outside the allowed range.",
+      "text_too_long": "The text is too long.",
+      "unknown_choice_option": "The phenomenon has no such option.",
+      "choice_option_retired": "The option is retired and takes no new answers.",
+      "invalid_request": "The value is not valid.",
+      "invalid_region_id": "The region id must be a whole number.",
+      "invalid_occurred_on": "The day must be a date written as YYYY-MM-DD.",
+      "other": "This value is not valid."
+    },
+    "failure": {
+      "unreachable": "The API did not answer. Check your connection and try again.",
+      "invalid_csv_file": "The file is not a table of the shape the phenomenon takes. Download the template and compare its columns with those of your file.",
+      "invalid_csv_file_row": "The file is not a table of the shape the phenomenon takes (see line {row}). Download the template and compare its columns with those of your file.",
+      "file_too_large": "The file is larger than 5 MiB. Split it into several files.",
+      "too_many_rows": "The file has more than 10,000 reports. Split it into several files.",
+      "incident_report_load_duplicate": "A file with the same content was already loaded into this phenomenon.",
+      "phenomenon_not_found": "This phenomenon no longer exists. Choose another one.",
+      "phenomenon_not_accepting_reports": "This phenomenon is not published, so it accepts no reports.",
+      "forbidden": "Your role does not allow loading reports.",
+      "unauthorized": "Your session has expired. Sign in again to load the file.",
+      "other": "The file could not be loaded. Try again."
+    }
   }
 }
