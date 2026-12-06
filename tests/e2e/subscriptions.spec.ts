@@ -178,7 +178,7 @@ test("the notifications page lists what is followed, changes it and stops follow
   const [robbery, gender] = await seedPublished("Robbery", "Gender violence");
   await signIn(page);
   await page.goto("/account");
-  await page.getByTestId("account-notifications").getByRole("link", { name: "Notifications" }).click();
+  await page.getByRole("banner").getByRole("link", { name: "Notifications" }).click();
   await expect(page).toHaveURL("/notifications");
   await expect(page.getByRole("heading", { name: "My subscriptions" })).toBeVisible();
 
@@ -278,18 +278,18 @@ test("unsubscribing by link while signed in leaves the account's subscriptions i
   expect(await tokens()).toEqual([]);
 });
 
-test("the account page links to the notifications at every width, and the header does not", async ({ page }) => {
+test("the header's bell leads to the notifications at every width, and the account page no longer does", async ({ page }) => {
   await signIn(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/account");
-  await expect(page.getByRole("banner").getByRole("link", { name: "Notifications" })).toHaveCount(0);
+  await expect(page.getByTestId("account-notifications")).toHaveCount(0);
 
-  await page.getByTestId("account-notifications").getByRole("link", { name: "Notifications" }).click();
+  await page.getByRole("banner").getByRole("link", { name: "Notifications" }).click();
   await expect(page).toHaveURL("/notifications");
   await expect(page.getByRole("heading", { name: "My subscriptions" })).toBeVisible();
 
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/account");
-  await expect(page.getByRole("banner").getByRole("link", { name: "Notifications" })).toHaveCount(0);
-  await expect(page.getByTestId("account-notifications").getByRole("link", { name: "Notifications" })).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("link", { name: "Notifications" })).toBeVisible();
+  await expect(page.getByTestId("account-notifications")).toHaveCount(0);
 });

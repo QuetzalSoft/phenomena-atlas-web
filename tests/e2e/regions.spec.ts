@@ -64,12 +64,16 @@ test("a user is told the page needs the admin role", async ({ page }) => {
 
   await expect(page.getByTestId("admin-required")).toContainText("This page needs the admin role");
   await expect(page.getByTestId("region-map")).toHaveCount(0);
+  // The admin pages are grouped under "Administration", which a user does not get.
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Administration" })).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Regions" })).toHaveCount(0);
 });
 
 test("an admin selects a region on the map and finds one by name", async ({ page }) => {
   await openEditor(page);
+  await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Administration" }).click();
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Regions" })).toHaveAttribute("aria-current", "page");
+  await page.keyboard.press("Escape");
   await expect(panel(page)).toContainText("Version 1");
   await expect(panel(page)).toContainText("3 regions in 2 municipalities");
 
@@ -85,6 +89,13 @@ test("an admin selects a region on the map and finds one by name", async ({ page
 
 test("an admin splits a region and saves the new version", async ({ page }) => {
   await openEditor(page);
+  // Whatever the height of the header above it, bring the map's top to the top of the window. The
+  // map is shorter than the window, so all of it is then in sight and no click below is lost.
+  const canvas = page.locator(".maplibregl-canvas");
+  await canvas.evaluate((element) => window.scrollBy(0, element.getBoundingClientRect().top));
+  const box = await canvas.evaluate((element) => element.getBoundingClientRect().toJSON() as DOMRect);
+  expect(box.top).toBeGreaterThanOrEqual(0);
+  expect(box.bottom).toBeLessThanOrEqual(page.viewportSize()!.height);
   await clickMap(page, ...centro);
   await selected(page).getByRole("button", { name: "Split" }).click();
 
