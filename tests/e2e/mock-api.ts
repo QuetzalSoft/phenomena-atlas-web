@@ -38,6 +38,8 @@ type CategoryDefinition = components["schemas"]["CategoryDefinition"];
 type Subscription = components["schemas"]["Subscription"];
 type SubscriptionChange = components["schemas"]["SubscriptionChange"];
 type Unsubscription = components["schemas"]["Unsubscription"];
+type Notification = components["schemas"]["Notification"];
+type NotificationPage = components["schemas"]["NotificationPage"];
 
 /** Makes the next role change fail with this answer, whatever it asks for. */
 export interface RoleChangeFailure {
@@ -223,6 +225,16 @@ function resetSubscriptions() {
   subscriptionFailure = undefined;
 }
 resetSubscriptions();
+
+// The notification history: the mails the API recorded as sent, by the username of the account
+// they went to, as the test seeds them before that account has signed in.
+
+let notifications: { username: string; notification: Notification }[] = [];
+
+function resetNotifications() {
+  notifications = [];
+}
+resetNotifications();
 
 const categoryNameKey = (name: string) =>
   name.trim().replace(/\s+/gu, " ").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -478,6 +490,7 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
     resetCategories();
     resetReports();
     resetSubscriptions();
+    resetNotifications();
     const createdAt = Date.parse("2026-01-01T00:00:00Z");
     accounts = seed.map(({ username, role, name, createdAt: at, locale }, index) => ({
       subject: randomUUID(),
@@ -581,6 +594,15 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
   if (route === "POST /__mock/subscription-tokens") {
     // The unsubscribe link of each subscription, as its mails would carry it.
     return send(response, 200, { items: subscriptions.map(({ token, subscription }) => ({ phenomenonId: subscription.phenomenonId, token })) });
+  }
+  if (route === "POST /__mock/notifications") {
+    // Records mails as sent to an account. A phenomenon's name is its current one unless given.
+    const { username, items } = await readJson<{ username: string; items: (Omit<Notification, "phenomenonName"> & Partial<Pick<Notification, "phenomenonName">>)[] }>(request);
+    for (const item of items) {
+      const phenomenonName = item.phenomenonName ?? phenomena.find((candidate) => candidate.id === item.phenomenonId)?.name ?? `Phenomenon ${item.phenomenonId}`;
+      notifications.push({ username, notification: { ...item, phenomenonName } });
+    }
+    return send(response, 200, {});
   }
   if (route === "POST /__mock/phenomenon-failure") {
     phenomenonFailure = await readJson<PhenomenonFailure>(request);
@@ -726,6 +748,26 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
       .reverse();
     const end = start + limit;
     const body: IncidentReportPage = { items: mine.slice(start, end), ...(end < mine.length && { nextCursor: String(end) }) };
+    return send(response, 200, body);
+  }
+
+  if (route === "GET /accounts/me/notifications") {
+    // Most recently sent first, with an offset as the cursor, which holds only with the same filter.
+    const limit = Number(url.searchParams.get("limit") ?? 50);
+    const start = Number(url.searchParams.get("cursor") ?? 0);
+    const phenomenonId = url.searchParams.get("phenomenonId");
+    if (!Number.isInteger(limit) || limit < 1 || limit > 200) {
+      return fail(response, 400, "invalid_request", "The limit is out of range.");
+    }
+    if (!Number.isInteger(start) || start < 0) {
+      return fail(response, 400, "invalid_cursor", "Not a cursor of this list.");
+    }
+    const mine = notifications
+      .filter((entry) => entry.username === me.username && (!phenomenonId || entry.notification.phenomenonId === Number(phenomenonId)))
+      .map((entry) => entry.notification)
+      .sort((a, b) => b.sentAt.localeCompare(a.sentAt));
+    const end = start + limit;
+    const body: NotificationPage = { items: mine.slice(start, end), ...(end < mine.length && { nextCursor: String(end) }) };
     return send(response, 200, body);
   }
 
