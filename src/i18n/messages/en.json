@@ -827,7 +827,8 @@
     "unreachable": "The API did not answer. Check your connection and try again.",
     "saveFailed": "The alerts could not be saved. Try again.",
     "stopFailed": "The alerts could not be stopped. Try again.",
-    "listFailed": "Your subscriptions could not be loaded. Reload the page to try again."
+    "listFailed": "Your subscriptions could not be loaded. Reload the page to try again.",
+    "historyFailed": "Your alerts could not be loaded. Reload the page to try again."
   },
   "Unsubscribe": {
     "meta": "Stop alerts",
@@ -911,5 +912,24 @@
       "unauthorized": "Your session has expired. Sign in again to load the file.",
       "other": "The file could not be loaded. Try again."
     }
+  },
+  "NotificationHistory": {
+    "title": "History",
+    "lead": "The alerts we sent you by mail, the most recent first. Each region shows its value before and the worse value it reached.",
+    "pending": "Loading your alerts...",
+    "none": "No alerts yet. When a region you follow gets worse, the mail we send you will appear here.",
+    "sentAt": "Sent {date}",
+    "computedAt": "Index computed {date}",
+    "seeMap": "See map",
+    "seeMapOf": "See the map of {name}",
+    "regionsOf": "Regions that got worse in {name}",
+    "region": "Region",
+    "previous": "Before",
+    "new": "After",
+    "change": "Change",
+    "worse": "{direction, select, up {Worse: rose {amount}} other {Worse: fell {amount}}}",
+    "retiredRegion": "A region no longer on the map",
+    "showMore": "Show more",
+    "loading": "Loading..."
   }
 }

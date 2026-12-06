@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import ui from "@/components/ui.module.css";
 import { SignedInGate } from "@/features/account/signed-in-gate";
 import { MySubscriptions } from "@/features/notification/my-subscriptions";
+import { NotificationHistory } from "@/features/notification/notification-history";
 import styles from "@/features/notification/notification.module.css";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -13,7 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
 // What is shown depends on who is asking.
 export const dynamic = "force-dynamic";
 
-/** The phenomena the signed-in account follows by mail and, later, what it was told. */
+/** The phenomena the signed-in account follows by mail, and the history of the mails it was sent. */
 export default async function NotificationsPage() {
   const t = await getTranslations("Subscriptions");
   return (
@@ -24,10 +25,7 @@ export default async function NotificationsPage() {
       <SignedInGate path="/notifications" what="seeYourNotifications">
         <div className={styles.sections}>
           <MySubscriptions />
-          {/*
-            TODO(#32): the "History" section goes here: the notifications sent to this account,
-            newest first, from listMyNotifications (QuetzalSoft/phenomena-atlas-api#32).
-          */}
+          <NotificationHistory />
         </div>
       </SignedInGate>
     </main>

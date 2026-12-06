@@ -827,7 +827,8 @@
     "unreachable": "La API no respondió. Revisa tu conexión e inténtalo de nuevo.",
     "saveFailed": "No se pudieron guardar las alertas. Inténtalo de nuevo.",
     "stopFailed": "No se pudieron detener las alertas. Inténtalo de nuevo.",
-    "listFailed": "No se pudieron cargar tus suscripciones. Recarga la página para intentarlo de nuevo."
+    "listFailed": "No se pudieron cargar tus suscripciones. Recarga la página para intentarlo de nuevo.",
+    "historyFailed": "No se pudieron cargar tus alertas. Recarga la página para intentarlo de nuevo."
   },
   "Unsubscribe": {
     "meta": "Detener alertas",
@@ -911,5 +912,24 @@
       "unauthorized": "Tu sesión ha expirado. Inicia sesión de nuevo para cargar el archivo.",
       "other": "No se pudo cargar el archivo. Inténtalo de nuevo."
     }
+  },
+  "NotificationHistory": {
+    "title": "Historial",
+    "lead": "Las alertas que te enviamos por correo, la más reciente primero. Cada región muestra su valor de antes y el valor peor al que llegó.",
+    "pending": "Cargando tus alertas...",
+    "none": "Aún no tienes alertas. Cuando una región que sigues empeore, el correo que te enviemos aparecerá aquí.",
+    "sentAt": "Enviada el {date}",
+    "computedAt": "Índice calculado el {date}",
+    "seeMap": "Ver mapa",
+    "seeMapOf": "Ver el mapa de {name}",
+    "regionsOf": "Regiones que empeoraron en {name}",
+    "region": "Región",
+    "previous": "Antes",
+    "new": "Después",
+    "change": "Cambio",
+    "worse": "{direction, select, up {Peor: subió {amount}} other {Peor: bajó {amount}}}",
+    "retiredRegion": "Una región que ya no está en el mapa",
+    "showMore": "Mostrar más",
+    "loading": "Cargando..."
   }
 }
