@@ -870,6 +870,12 @@
     "done": "{count, plural, one {# report was} other {# reports were}} loaded into {phenomenon}.",
     "seeMine": "See your reports",
     "loadAnother": "Load another file",
+    "rebuildTitle": "Index history",
+    "rebuild": {
+      "up_to_date": "The index history is up to date.",
+      "waiting": "The index history will be rebuilt from {date} to include the reports you loaded. It starts shortly.",
+      "running": "The index history is being rebuilt from {date}. Past maps may change until it finishes."
+    },
     "problemsTitle": "Nothing was loaded",
     "problemsLead": "These rows of the file need a fix. Correct them and load the file again.",
     "problemsTruncated": "There are more problems than the ones listed here. Fix these first and load the file again.",
