@@ -84,6 +84,8 @@ test.beforeEach(async () => {
 test("a user is told the page needs the admin role", async ({ page }) => {
   await signIn(page, "/admin/phenomena", "dev");
   await expect(page.getByTestId("admin-required")).toContainText("Only admins can define phenomena");
+  // The admin pages are grouped under "Administration", which a user does not get.
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Administration" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Phenomena", exact: true })).toHaveCount(0);
 });
 

@@ -35,6 +35,11 @@ type IncidentReportDraft = components["schemas"]["IncidentReportDraft"];
 type IncidentReportPage = components["schemas"]["IncidentReportPage"];
 type Category = components["schemas"]["Category"];
 type CategoryDefinition = components["schemas"]["CategoryDefinition"];
+type Subscription = components["schemas"]["Subscription"];
+type SubscriptionChange = components["schemas"]["SubscriptionChange"];
+type Unsubscription = components["schemas"]["Unsubscription"];
+type Notification = components["schemas"]["Notification"];
+type NotificationPage = components["schemas"]["NotificationPage"];
 
 /** Makes the next role change fail with this answer, whatever it asks for. */
 export interface RoleChangeFailure {
@@ -69,6 +74,13 @@ export interface ReportFailure {
   details?: Record<string, unknown>;
 }
 
+/** Makes the next subscription change fail with this answer, whatever it sends. */
+export interface SubscriptionFailure {
+  status: 400 | 401 | 403 | 404 | 409;
+  code: string;
+  details?: Record<string, unknown>;
+}
+
 /** Accounts created by the test before anyone signs in, such as people who signed in long ago. */
 export interface SeedAccount {
   username: string;
@@ -84,6 +96,8 @@ const port = Number(process.env.MOCK_API_PORT ?? 8100);
 const webOrigin = process.env.WEB_ORIGIN ?? "http://localhost:3200";
 /** Usernames that get the admin role on their first call, as the seeded first admin does. */
 const admins = new Set(["admin"]);
+/** Roles a test gives to usernames before they first sign in, by username. Cleared on reset. */
+let rolesByUsername = new Map<string, Role>();
 
 let mode: HealthMode = "ok";
 let roleChangeFailure: RoleChangeFailure | undefined;
@@ -99,8 +113,14 @@ let accounts: { subject: string; account: Account }[] = [];
 let reports: { authorId: string; report: IncidentReport }[] = [];
 let nextReportId = 1;
 let reportFailure: ReportFailure | undefined;
+/** The files loaded so far, by phenomenon id: the same file is refused a second time. */
+let loadedFiles = new Map<number, Set<string>>();
+/** The rebuilds of an index history that wait or run, by phenomenon id; none means it is up to date. */
+let rebuilds = new Map<number, { state: "waiting" | "running"; from: string }>();
 
 function resetReports() {
+  loadedFiles = new Map();
+  rebuilds = new Map();
   reports = [];
   nextReportId = 1;
   reportFailure = undefined;
@@ -192,6 +212,29 @@ function resetCategories() {
   nextCategoryId = 1;
 }
 resetCategories();
+
+// Subscriptions, with the API's rules: one per account and phenomenon, only to a published
+// phenomenon, only with a verified email, and with regions of the current partition. Each has one
+// unsubscribe token, kept as long as it exists.
+
+let subscriptions: { accountId: string; token: string; subscription: Subscription }[] = [];
+let subscriptionFailure: SubscriptionFailure | undefined;
+
+function resetSubscriptions() {
+  subscriptions = [];
+  subscriptionFailure = undefined;
+}
+resetSubscriptions();
+
+// The notification history: the mails the API recorded as sent, by the username of the account
+// they went to, as the test seeds them before that account has signed in.
+
+let notifications: { username: string; notification: Notification }[] = [];
+
+function resetNotifications() {
+  notifications = [];
+}
+resetNotifications();
 
 const categoryNameKey = (name: string) =>
   name.trim().replace(/\s+/gu, " ").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -298,6 +341,28 @@ async function readJson<T>(request: IncomingMessage): Promise<T> {
   return JSON.parse(raw || "{}") as T;
 }
 
+async function readText(request: IncomingMessage): Promise<string> {
+  let raw = "";
+  for await (const chunk of request) {
+    raw += (chunk as Buffer).toString();
+  }
+  return raw;
+}
+
+/** The mock reads simple CSV only: no quoted cells. The API's own tests cover the format. */
+function parseSimpleCsv(text: string): string[][] {
+  return text
+    .replace(/^\uFEFF/u, "")
+    .split(/\r\n|\n|\r/u)
+    .filter((line) => line.trim() !== "")
+    .map((line) => line.split(","));
+}
+
+function sendCsv(response: ServerResponse, body: string) {
+  response.writeHead(200, { "content-type": "text/csv; charset=utf-8", "access-control-allow-origin": webOrigin });
+  response.end(body);
+}
+
 interface Claims {
   sub: string;
   preferred_username?: string;
@@ -305,6 +370,7 @@ interface Claims {
   given_name?: string;
   family_name?: string;
   email?: string;
+  email_verified?: boolean;
 }
 
 function claimsOf(request: IncomingMessage): Claims | undefined {
@@ -325,7 +391,9 @@ function claimsOf(request: IncomingMessage): Claims | undefined {
 function accountOf(claims: Claims): Account {
   let entry = accounts.find((candidate) => candidate.subject === claims.sub);
   if (!entry) {
-    const role: Role = claims.preferred_username && admins.has(claims.preferred_username) ? "admin" : "user";
+    const role: Role =
+      (claims.preferred_username && rolesByUsername.get(claims.preferred_username)) ||
+      (claims.preferred_username && admins.has(claims.preferred_username) ? "admin" : "user");
     entry = { subject: claims.sub, account: { id: randomUUID(), role, locale: "en", createdAt: new Date().toISOString() } };
     accounts.push(entry);
   }
@@ -418,10 +486,13 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
     profileFailure = undefined;
     localeFailure = undefined;
     edited = new Set();
+    rolesByUsername = new Map();
     resetRegions();
     resetPhenomena();
     resetCategories();
     resetReports();
+    resetSubscriptions();
+    resetNotifications();
     const createdAt = Date.parse("2026-01-01T00:00:00Z");
     accounts = seed.map(({ username, role, name, createdAt: at, locale }, index) => ({
       subject: randomUUID(),
@@ -435,6 +506,19 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
         createdAt: at ?? new Date(createdAt + index * 60_000).toISOString(),
       },
     }));
+    return send(response, 200, {});
+  }
+  if (route === "POST /__mock/history-rebuild") {
+    const { phenomenonId, state, from } = await readJson<{ phenomenonId: number; state: "up_to_date" | "waiting" | "running"; from?: string }>(request);
+    if (state === "up_to_date") {
+      rebuilds.delete(phenomenonId);
+    } else {
+      rebuilds.set(phenomenonId, { state, from: from ?? "2026-11-01" });
+    }
+    return send(response, 200, {});
+  }
+  if (route === "POST /__mock/roles") {
+    rolesByUsername = new Map(Object.entries(await readJson<Record<string, Role>>(request)));
     return send(response, 200, {});
   }
   if (route === "POST /__mock/locale-failure") {
@@ -506,6 +590,23 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
     reportFailure = await readJson<ReportFailure>(request);
     return send(response, 200, {});
   }
+  if (route === "POST /__mock/subscription-failure") {
+    subscriptionFailure = await readJson<SubscriptionFailure>(request);
+    return send(response, 200, {});
+  }
+  if (route === "POST /__mock/subscription-tokens") {
+    // The unsubscribe link of each subscription, as its mails would carry it.
+    return send(response, 200, { items: subscriptions.map(({ token, subscription }) => ({ phenomenonId: subscription.phenomenonId, token })) });
+  }
+  if (route === "POST /__mock/notifications") {
+    // Records mails as sent to an account. A phenomenon's name is its current one unless given.
+    const { username, items } = await readJson<{ username: string; items: (Omit<Notification, "phenomenonName"> & Partial<Pick<Notification, "phenomenonName">>)[] }>(request);
+    for (const item of items) {
+      const phenomenonName = item.phenomenonName ?? phenomena.find((candidate) => candidate.id === item.phenomenonId)?.name ?? `Phenomenon ${item.phenomenonId}`;
+      notifications.push({ username, notification: { ...item, phenomenonName } });
+    }
+    return send(response, 200, {});
+  }
   if (route === "POST /__mock/phenomenon-failure") {
     phenomenonFailure = await readJson<PhenomenonFailure>(request);
     return send(response, 200, {});
@@ -566,10 +667,26 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
     return send(response, 200, { items: categoriesByName() });
   }
 
+  // Unsubscribing through a mail's link is public: the token is the authorization.
+  if (route === "POST /subscriptions/unsubscribe") {
+    const { token } = await readJson<Partial<Unsubscription>>(request);
+    if (typeof token !== "string" || token.length === 0 || token.length > 256) {
+      return fail(response, 400, "invalid_request", "A token is needed.");
+    }
+    const found = subscriptions.find((candidate) => candidate.token === token);
+    if (!found) {
+      return fail(response, 404, "subscription_not_found", "No subscription has that token.");
+    }
+    subscriptions = subscriptions.filter((candidate) => candidate !== found);
+    return send(response, 204);
+  }
+
   const phenomenonRoute = url.pathname.match(/^\/phenomena(?:\/(\d+)(\/status|\/index|\/index\/history|\/index\/history\/\d+)?)?$/);
   const reportRoute = url.pathname.match(/^\/phenomena\/(\d+)\/incident-reports$/);
+  const loadRoute = url.pathname.match(/^\/phenomena\/(\d+)\/incident-report-loads(\/template)?$/);
+  const rebuildRoute = url.pathname.match(/^\/phenomena\/(\d+)\/index\/history-rebuild$/);
   const categoryRoute = url.pathname.match(/^\/categories(?:\/(\d+))?$/);
-  if (!url.pathname.startsWith("/accounts") && !url.pathname.startsWith("/region-partition/") && !phenomenonRoute && !reportRoute && !categoryRoute) {
+  if (!url.pathname.startsWith("/accounts") && !url.pathname.startsWith("/region-partition/") && !phenomenonRoute && !reportRoute && !loadRoute && !rebuildRoute && !categoryRoute) {
     return fail(response, 404, "not_found", "Not declared by the mock.");
   }
 
@@ -608,6 +725,12 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
     return send(response, 200, found);
   }
 
+  // The list of regions is public.
+  if (route === "GET /region-partition/reference") {
+    const lines = versions.at(-1)!.regions.map((region) => `${region.id},${region.properties.name},${region.properties.municipalityCode}`);
+    return sendCsv(response, ["regionId,name,municipalityCode", ...lines].join("\r\n") + "\r\n");
+  }
+
   const claims = claimsOf(request);
   if (!claims) {
     return fail(response, 401, "unauthorized", "No valid token.");
@@ -629,6 +752,173 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
     const end = start + limit;
     const body: IncidentReportPage = { items: mine.slice(start, end), ...(end < mine.length && { nextCursor: String(end) }) };
     return send(response, 200, body);
+  }
+
+  if (route === "GET /accounts/me/notifications") {
+    // Most recently sent first, with an offset as the cursor, which holds only with the same filter.
+    const limit = Number(url.searchParams.get("limit") ?? 50);
+    const start = Number(url.searchParams.get("cursor") ?? 0);
+    const phenomenonId = url.searchParams.get("phenomenonId");
+    if (!Number.isInteger(limit) || limit < 1 || limit > 200) {
+      return fail(response, 400, "invalid_request", "The limit is out of range.");
+    }
+    if (!Number.isInteger(start) || start < 0) {
+      return fail(response, 400, "invalid_cursor", "Not a cursor of this list.");
+    }
+    const mine = notifications
+      .filter((entry) => entry.username === me.username && (!phenomenonId || entry.notification.phenomenonId === Number(phenomenonId)))
+      .map((entry) => entry.notification)
+      .sort((a, b) => b.sentAt.localeCompare(a.sentAt));
+    const end = start + limit;
+    const body: NotificationPage = { items: mine.slice(start, end), ...(end < mine.length && { nextCursor: String(end) }) };
+    return send(response, 200, body);
+  }
+
+  const subscriptionRoute = url.pathname.match(/^\/accounts\/me\/subscriptions\/(\d+)$/);
+  if (route === "GET /accounts/me/subscriptions") {
+    // A subscription to a phenomenon that is no longer published is kept, but not listed.
+    const items = subscriptions
+      .filter((entry) => entry.accountId === me.id)
+      .map((entry) => ({ entry, phenomenon: phenomena.find((candidate) => candidate.id === entry.subscription.phenomenonId) }))
+      .filter(({ phenomenon }) => phenomenon?.status === "published")
+      .map(({ entry, phenomenon }) => ({ ...entry.subscription, phenomenonName: phenomenon!.name }))
+      .sort((a, b) => a.phenomenonName.localeCompare(b.phenomenonName));
+    return send(response, 200, { items });
+  }
+  if (subscriptionRoute && request.method === "PUT") {
+    const body = await readJson<SubscriptionChange>(request);
+    if (subscriptionFailure) {
+      const { status, code, details } = subscriptionFailure;
+      subscriptionFailure = undefined;
+      const failure: ErrorBody = { code, message: "Mocked failure.", ...(details && { details }) };
+      return send(response, status, failure);
+    }
+    const phenomenon = phenomena.find((candidate) => candidate.id === Number(subscriptionRoute[1]));
+    if (!phenomenon || (phenomenon.status !== "published" && me.role !== "admin")) {
+      return fail(response, 404, "phenomenon_not_found", "No such phenomenon.");
+    }
+    if (phenomenon.status !== "published") {
+      return fail(response, 409, "phenomenon_not_accepting_subscriptions", "Not published.");
+    }
+    if (claims.email_verified === false) {
+      return fail(response, 403, "email_not_verified", "The email is not verified.");
+    }
+    const current = new Set(versions.at(-1)!.regions.map((region) => region.id));
+    if (Array.isArray(body.regions)) {
+      const unknown = body.regions.findIndex((regionId) => !current.has(regionId));
+      if (unknown >= 0) {
+        return send(response, 400, { code: "region_not_found", message: "Not in the partition.", details: { path: `/regions/${unknown}` } } satisfies ErrorBody);
+      }
+    }
+    const regions = body.regions === "all" ? "all" : [...new Set(body.regions)];
+    const now = new Date().toISOString();
+    const existing = subscriptions.find((entry) => entry.accountId === me.id && entry.subscription.phenomenonId === phenomenon.id);
+    if (existing) {
+      // Changing the regions keeps the token, as in the API.
+      existing.subscription = { ...existing.subscription, phenomenonName: phenomenon.name, regions, updatedAt: now };
+      return send(response, 200, existing.subscription);
+    }
+    const subscription: Subscription = { phenomenonId: phenomenon.id, phenomenonName: phenomenon.name, regions, createdAt: now, updatedAt: now };
+    subscriptions.push({ accountId: me.id, token: randomUUID(), subscription });
+    return send(response, 200, subscription);
+  }
+  if (subscriptionRoute && request.method === "DELETE") {
+    const existing = subscriptions.find((entry) => entry.accountId === me.id && entry.subscription.phenomenonId === Number(subscriptionRoute[1]));
+    if (!existing) {
+      return fail(response, 404, "subscription_not_found", "Not following it.");
+    }
+    subscriptions = subscriptions.filter((entry) => entry !== existing);
+    return send(response, 204);
+  }
+
+  if (rebuildRoute && request.method === "GET") {
+    if (me.role === "user") {
+      return fail(response, 403, "forbidden", "Analysts only.");
+    }
+    const phenomenon = phenomena.find((candidate) => candidate.id === Number(rebuildRoute[1]));
+    if (!phenomenon || (phenomenon.status !== "published" && me.role !== "admin")) {
+      return fail(response, 404, "phenomenon_not_found", "No such phenomenon.");
+    }
+    return send(response, 200, rebuilds.get(phenomenon.id) ?? { state: "up_to_date" });
+  }
+
+  if (loadRoute) {
+    if (me.role === "user") {
+      return fail(response, 403, "forbidden", "Analysts only.");
+    }
+    const phenomenon = phenomena.find((candidate) => candidate.id === Number(loadRoute[1]));
+    if (!phenomenon) {
+      return fail(response, 404, "phenomenon_not_found", "No such phenomenon.");
+    }
+    if (loadRoute[2] && request.method === "GET") {
+      const keys = phenomenon.characteristics.filter((characteristic) => !characteristic.retired).map((characteristic) => characteristic.key);
+      return sendCsv(response, `${["regionId", "occurredOn", "description", ...keys].join(",")}\r\n`);
+    }
+    if (!loadRoute[2] && request.method === "POST") {
+      const text = await readText(request);
+      if (reportFailure) {
+        const { status, code, details } = reportFailure;
+        reportFailure = undefined;
+        return send(response, status, { code, message: "Mocked failure.", ...(details && { details }) } satisfies ErrorBody);
+      }
+      if (phenomenon.status !== "published") {
+        return fail(response, 409, "phenomenon_not_accepting_reports", "Not published.");
+      }
+      const seen = loadedFiles.get(phenomenon.id) ?? new Set<string>();
+      if (seen.has(text)) {
+        return fail(response, 409, "incident_report_load_duplicate", "Already loaded.");
+      }
+      const [header, ...rows] = parseSimpleCsv(text);
+      const regionColumn = header?.indexOf("regionId") ?? -1;
+      const dayColumn = header?.indexOf("occurredOn") ?? -1;
+      if (!header || regionColumn < 0 || dayColumn < 0 || rows.length === 0) {
+        return fail(response, 400, "invalid_csv_file", "Not a table of the right shape.");
+      }
+      const current = new Map(versions.at(-1)!.regions.map((region) => [region.id, region]));
+      const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Mexico_City" }).format(new Date());
+      const problems: { row: number; column: string; code: string; message: string }[] = [];
+      rows.forEach((cells, index) => {
+        const row = index + 2;
+        const regionId = Number(cells[regionColumn]);
+        if (!Number.isInteger(regionId)) {
+          problems.push({ row, column: "regionId", code: "invalid_region_id", message: "Not a whole number." });
+        } else if (!current.has(regionId)) {
+          problems.push({ row, column: "regionId", code: "region_not_found", message: "Not in the partition." });
+        } else if ((cells[dayColumn] ?? "") > today) {
+          problems.push({ row, column: "occurredOn", code: "occurred_in_future", message: "After today." });
+        }
+      });
+      if (problems.length > 0) {
+        return send(response, 400, { code: "invalid_incident_report_load", message: "Some rows are wrong.", details: { problems, truncated: false } } satisfies ErrorBody);
+      }
+      seen.add(text);
+      loadedFiles.set(phenomenon.id, seen);
+      // Reports about the past ask for a rebuild of the index history, from the earliest day.
+      const earliest = rows.map((cells) => cells[dayColumn] ?? "").reduce((first, day) => (day < first ? day : first));
+      if (earliest < today) {
+        const waiting = rebuilds.get(phenomenon.id);
+        rebuilds.set(phenomenon.id, { state: waiting?.state ?? "waiting", from: waiting && waiting.from < earliest ? waiting.from : earliest });
+      }
+      const createdAt = new Date().toISOString();
+      for (const cells of rows) {
+        const region = current.get(Number(cells[regionColumn]))!;
+        reports.push({
+          authorId: me.id,
+          report: {
+            id: nextReportId++,
+            phenomenonId: phenomenon.id,
+            phenomenonName: phenomenon.name,
+            regionId: region.id,
+            regionName: region.properties.name,
+            occurredOn: cells[dayColumn] ?? "",
+            values: {},
+            createdAt,
+          },
+        });
+      }
+      return send(response, 201, { id: loadedFiles.size, phenomenonId: phenomenon.id, reportCount: rows.length, createdAt } satisfies components["schemas"]["IncidentReportLoad"]);
+    }
+    return fail(response, 404, "not_found", "Not declared by the mock.");
   }
 
   if (reportRoute && request.method === "POST") {

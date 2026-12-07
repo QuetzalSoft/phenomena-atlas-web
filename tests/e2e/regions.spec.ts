@@ -64,12 +64,16 @@ test("a user is told the page needs the admin role", async ({ page }) => {
 
   await expect(page.getByTestId("admin-required")).toContainText("This page needs the admin role");
   await expect(page.getByTestId("region-map")).toHaveCount(0);
+  // The admin pages are grouped under "Administration", which a user does not get.
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Administration" })).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Regions" })).toHaveCount(0);
 });
 
 test("an admin selects a region on the map and finds one by name", async ({ page }) => {
   await openEditor(page);
+  await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Administration" }).click();
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Regions" })).toHaveAttribute("aria-current", "page");
+  await page.keyboard.press("Escape");
   await expect(panel(page)).toContainText("Version 1");
   await expect(panel(page)).toContainText("3 regions in 2 municipalities");
 
@@ -85,12 +89,22 @@ test("an admin selects a region on the map and finds one by name", async ({ page
 
 test("an admin splits a region and saves the new version", async ({ page }) => {
   await openEditor(page);
+  // Whatever the height of the header above it, bring the map's top to the top of the window. The
+  // map is shorter than the window, so all of it is then in sight and no click below is lost.
+  const canvas = page.locator(".maplibregl-canvas");
+  await canvas.evaluate((element) => window.scrollBy(0, element.getBoundingClientRect().top));
+  const box = await canvas.evaluate((element) => element.getBoundingClientRect().toJSON() as DOMRect);
+  expect(box.top).toBeGreaterThanOrEqual(0);
+  expect(box.bottom).toBeLessThanOrEqual(page.viewportSize()!.height);
   await clickMap(page, ...centro);
   await selected(page).getByRole("button", { name: "Split" }).click();
 
-  // A line across Centro from north to south, a quarter of the way in, past both edges.
+  // A line across Centro from north to south, a quarter of the way in, past both edges. The
+  // north end must stay above the drawing toolbar, which floats at the top of the map and
+  // swallows clicks. The south end must stay inside the window: the map can end below its
+  // bottom edge, as it does when the header takes two lines, and a click there is lost.
   await clickMap(page, -103.3875, 20.71);
-  await clickMap(page, -103.3875, 20.59);
+  await clickMap(page, -103.3875, 20.597);
   await page.getByRole("toolbar", { name: "Drawing" }).getByRole("button", { name: "Finish" }).click();
 
   const form = selected(page);

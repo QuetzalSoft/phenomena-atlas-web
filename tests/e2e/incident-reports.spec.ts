@@ -84,6 +84,7 @@ test("sends anonymous visitors to sign in, then back to the form", async ({ page
   await seed(genderViolence);
   await signIn(page, "/reports/new");
   await expect(page.getByRole("heading", { name: "File a report" })).toBeVisible();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Reports" }).click();
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "File a report" })).toHaveAttribute("aria-current", "page");
 });
 
