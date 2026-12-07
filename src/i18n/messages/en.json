@@ -1,6 +1,7 @@
 {
   "Header": {
-    "mainNavigation": "Main"
+    "mainNavigation": "Main",
+    "menu": "Menu"
   },
   "Nav": {
     "systemStatus": "System status",
@@ -10,14 +11,17 @@
     "fileReport": "File a report",
     "myReports": "My reports",
     "categories": "Categories",
-    "loadReports": "Load reports"
+    "loadReports": "Load reports",
+    "administration": "Administration",
+    "reports": "Reports"
   },
   "Auth": {
     "signIn": "Sign in",
     "signInAgain": "Sign in again",
     "signUp": "Sign up",
     "signOut": "Sign out",
-    "signedIn": "Signed in"
+    "signedIn": "Signed in",
+    "notifications": "Notifications"
   },
   "Language": {
     "label": "Language",
@@ -814,8 +818,7 @@
     "changeOf": "Change the regions of {name}",
     "stopOf": "Stop following {name}",
     "savedNamed": "Saved the regions of {name}.",
-    "stoppedNamed": "You no longer follow {name}.",
-    "accountLead": "The phenomena you follow by mail, and in which regions."
+    "stoppedNamed": "You no longer follow {name}."
   },
   "SubscriptionFailure": {
     "emailNotVerified": "Your email is not verified yet. Open the link in the verification mail, or change your email in your account, then try again.",

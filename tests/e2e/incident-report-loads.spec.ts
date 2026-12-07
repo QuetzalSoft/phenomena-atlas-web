@@ -56,7 +56,9 @@ test.beforeEach(async () => {
 test("an analyst loads a file of reports", async ({ page }) => {
   await seed(genderViolence);
   await signIn(page, "/reports/load");
+  await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Reports" }).click();
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Load reports" })).toHaveAttribute("aria-current", "page");
+  await page.keyboard.press("Escape");
   await page.getByTestId("phenomenon-select").selectOption({ label: "Gender violence" });
 
   await chooseFile(page, csv(header, "1,2026-11-01,Near the market,2,true", "3,2026-11-02,,1,"));
@@ -155,6 +157,9 @@ test("a plain user is told the page needs the analyst role, and has no link to i
   await signIn(page, "/reports/load");
 
   await expect(page.getByTestId("analyst-required")).toContainText("This page needs the analyst role");
+  // The report links are grouped under "Reports": open it, so the link is looked for where it would be.
+  await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Reports" }).click();
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "File a report" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Load reports" })).toHaveCount(0);
   await expect(page.getByTestId("load-file")).toHaveCount(0);
 });

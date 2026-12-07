@@ -1,6 +1,7 @@
 {
   "Header": {
-    "mainNavigation": "Principal"
+    "mainNavigation": "Principal",
+    "menu": "Menú"
   },
   "Nav": {
     "systemStatus": "Estado del sistema",
@@ -10,14 +11,17 @@
     "fileReport": "Presentar un reporte",
     "myReports": "Mis reportes",
     "categories": "Categorías",
-    "loadReports": "Cargar reportes"
+    "loadReports": "Cargar reportes",
+    "administration": "Administración",
+    "reports": "Reportes"
   },
   "Auth": {
     "signIn": "Iniciar sesión",
     "signInAgain": "Iniciar sesión de nuevo",
     "signUp": "Registrarse",
     "signOut": "Cerrar sesión",
-    "signedIn": "Sesión iniciada"
+    "signedIn": "Sesión iniciada",
+    "notifications": "Notificaciones"
   },
   "Language": {
     "label": "Idioma",
@@ -814,8 +818,7 @@
     "changeOf": "Cambiar las regiones de {name}",
     "stopOf": "Dejar de seguir {name}",
     "savedNamed": "Se guardaron las regiones de {name}.",
-    "stoppedNamed": "Ya no sigues {name}.",
-    "accountLead": "Los fenómenos que sigues por correo, y en qué regiones."
+    "stoppedNamed": "Ya no sigues {name}."
   },
   "SubscriptionFailure": {
     "emailNotVerified": "Tu correo aún no está verificado. Abre el enlace del correo de verificación, o cambia tu correo en tu cuenta, e inténtalo de nuevo.",

@@ -48,6 +48,8 @@ test("a user is told the page needs the admin role", async ({ page }) => {
   await signInFromHeader(page, "dev");
   await expect(page.getByTestId("signed-in-as")).toContainText("Dev User");
   await expect(page.getByTestId("signed-in-as")).toContainText("User");
+  // The admin pages are grouped under "Administration", which a user does not get.
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Administration" })).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Accounts" })).toHaveCount(0);
 
   await page.goto("/admin/accounts");
@@ -63,6 +65,7 @@ test("an admin pages through every account", async ({ page }) => {
 
   await page.goto("/");
   await signInFromHeader(page, "admin");
+  await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Administration" }).click();
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Accounts" }).click();
 
   await expect(page.getByTestId("account-row")).toHaveCount(50);
