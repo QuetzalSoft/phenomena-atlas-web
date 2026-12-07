@@ -444,3 +444,107 @@
   font-size: 13px;
   font-weight: 500;
 }
+
+/* The files of a bulk load: the ones chosen, and then how each one went. */
+.fileList {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.fileList > li + li {
+  border-top: 1px solid var(--border);
+}
+
+.fileItem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 10px 14px;
+  font-size: 14px;
+}
+
+.fileList > .fileItem[data-too-large="true"] .fileMeta {
+  color: var(--danger);
+}
+
+.fileName {
+  min-width: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.fileMeta {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.fileResult {
+  display: grid;
+}
+
+.fileResult > :not(.fileItem) {
+  margin: 0 14px 12px;
+}
+
+.fileState {
+  --state-fg: var(--neutral);
+  --state-bg: var(--neutral-bg);
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--state-bg);
+  color: var(--state-fg);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.fileState[data-state="sending"] {
+  --state-fg: var(--accent);
+  --state-bg: var(--accent-bg);
+}
+
+.fileState[data-state="loaded"] {
+  --state-fg: var(--ok);
+  --state-bg: var(--ok-bg);
+}
+
+.fileState[data-state="refused"] {
+  --state-fg: var(--danger);
+  --state-bg: var(--danger-bg);
+}
+
+.fileState[data-state="skipped"] {
+  --state-fg: var(--warn);
+  --state-bg: var(--warn-bg);
+}
+
+.fileProblems {
+  display: grid;
+  gap: 8px;
+}
+
+.problemsTitle {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* A long list of problems scrolls on its own instead of widening the page. */
+.problemsScroll {
+  overflow-x: auto;
+}
+
+.statusLine {
+  margin: 0;
+}

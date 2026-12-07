@@ -94,11 +94,70 @@ test("the same file is refused the second time", async ({ page }) => {
   await page.getByTestId("load-submit").click();
   await expect(page.getByTestId("load-done")).toBeVisible();
 
-  await page.getByRole("button", { name: "Load another file" }).click();
+  await page.getByRole("button", { name: "Load more files" }).click();
   await chooseFile(page, file);
   await page.getByTestId("load-submit").click();
 
   await expect(page.getByTestId("load-failure")).toContainText("A file with the same content was already loaded into this phenomenon.");
+});
+
+test("an analyst loads several files at once, and a wrong one does not stop the others", async ({ page }) => {
+  await seed(genderViolence);
+  await signIn(page, "/reports/load?phenomenon=1");
+
+  // Chosen out of order: they are listed and sent in the order of their names.
+  await page.getByTestId("load-file").setInputFiles([
+    { name: "reports-10.csv", mimeType: "text/csv", buffer: csv(header, "2,2026-11-04,,1,") },
+    { name: "reports-2.csv", mimeType: "text/csv", buffer: csv(header, "1,2026-11-02,,1,", "99,2026-11-02,,1,") },
+    { name: "reports-1.csv", mimeType: "text/csv", buffer: csv(header, "1,2026-11-01,,2,true", "3,2026-11-01,,1,") },
+  ]);
+  const chosen = page.getByTestId("chosen-files").getByRole("listitem");
+  await expect(chosen).toHaveText([/^reports-1\.csv/, /^reports-2\.csv/, /^reports-10\.csv/]);
+  await page.getByRole("button", { name: "Load 3 files" }).click();
+
+  const results = page.getByTestId("load-results");
+  await expect(results).toHaveAttribute("data-outcome", "partial");
+  await expect(results.getByRole("status")).toHaveText("2 of 3 files were loaded into Gender violence, with 3 reports. The ones below that were not loaded need fixing.");
+  const files = results.getByTestId("load-file-result");
+  await expect(files.nth(0)).toHaveAttribute("data-state", "loaded");
+  await expect(files.nth(0)).toContainText("2 reports loaded");
+  await expect(files.nth(1)).toHaveAttribute("data-state", "refused");
+  await expect(files.nth(1).getByTestId("load-problems")).toContainText("The region is not part of the current map.");
+  await expect(files.nth(2)).toHaveAttribute("data-state", "loaded");
+  await expect(files.nth(2)).toContainText("1 report loaded");
+
+  await page.getByRole("link", { name: "See your reports" }).click();
+  await expect(page.getByTestId("my-reports").getByTestId("report")).toHaveCount(3);
+});
+
+test("says how many reports every file added when they all load", async ({ page }) => {
+  await seed(genderViolence);
+  await signIn(page, "/reports/load?phenomenon=1");
+
+  await page.getByTestId("load-file").setInputFiles([
+    { name: "a.csv", mimeType: "text/csv", buffer: csv(header, "1,2026-11-01,,1,", "2,2026-11-01,,1,") },
+    { name: "b.csv", mimeType: "text/csv", buffer: csv(header, "3,2026-11-02,,1,") },
+  ]);
+  await page.getByTestId("load-submit").click();
+
+  await expect(page.getByTestId("load-done")).toContainText("3 reports were loaded into Gender violence from 2 files.");
+  await expect(page.getByTestId("history-rebuild")).toHaveAttribute("data-state", "waiting");
+});
+
+test("a file over 5 MiB is pointed out before anything is sent", async ({ page }) => {
+  await seed(genderViolence);
+  await signIn(page, "/reports/load?phenomenon=1");
+
+  await page.getByTestId("load-file").setInputFiles([
+    { name: "small.csv", mimeType: "text/csv", buffer: csv(header, "1,2026-11-01,,1,") },
+    { name: "huge.csv", mimeType: "text/csv", buffer: Buffer.alloc(5 * 1024 * 1024 + 1, "a") },
+  ]);
+  await expect(page.getByTestId("chosen-files").getByRole("listitem").filter({ hasText: "huge.csv" })).toContainText("The file is larger than 5 MiB.");
+  await page.getByTestId("load-submit").click();
+
+  await expect(page.getByText("A file is larger than 5 MiB. Split it into several files, or leave it out.")).toBeVisible();
+  await expect(page.getByTestId("load-results")).toHaveCount(0);
+  await expect(page.getByTestId("load-done")).toHaveCount(0);
 });
 
 test("says the index history is up to date when no rebuild waits", async ({ page }) => {
@@ -132,7 +191,7 @@ test("asks for a file before loading", async ({ page }) => {
 
   await page.getByTestId("load-submit").click();
 
-  await expect(page.getByText("Choose a file first.")).toBeVisible();
+  await expect(page.getByText("Choose at least one file first.")).toBeVisible();
 });
 
 test("downloads the template of the phenomenon and the list of regions", async ({ page }) => {
