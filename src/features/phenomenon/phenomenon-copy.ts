@@ -27,6 +27,7 @@ const byCode: Record<string, PhenomenonFailureKey> = {
   phenomenon_without_index_color_stops: "withoutColorStops",
   notification_window_too_short: "windowTooShort",
   invalid_notification_floor: "invalidFloor",
+  complaint_contact_without_way: "complaintContactWithoutWay",
   unauthorized: "sessionExpired",
   forbidden: "adminRoleLost",
 };

@@ -260,6 +260,7 @@ function storePhenomenon(
   indexSmoothing: Phenomenon["indexSmoothing"] = null,
   indexColorStops: number[] | null = null,
   notifications: Phenomenon["notifications"] = null,
+  formalComplaint: Phenomenon["formalComplaint"] = { message: "", contacts: [] },
 ): Phenomenon {
   const now = new Date().toISOString();
   const phenomenon: Phenomenon = {
@@ -269,6 +270,7 @@ function storePhenomenon(
     indexSmoothing,
     indexColorStops,
     notifications,
+    formalComplaint,
     status,
     revision: 1,
     createdAt: now,
@@ -540,11 +542,11 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
   if (route === "POST /__mock/phenomena") {
     // Stores phenomena as if an admin had defined them before the test.
     const { items } = await readJson<{
-      items: (PhenomenonDefinition & Partial<Pick<Phenomenon, "status" | "refreshIntervalMinutes" | "indexSmoothing" | "indexColorStops" | "notifications">>)[];
+      items: (PhenomenonDefinition & Partial<Pick<Phenomenon, "status" | "refreshIntervalMinutes" | "indexSmoothing" | "indexColorStops" | "notifications" | "formalComplaint">>)[];
     }>(request);
     return send(response, 200, {
       // A published or archived one gets color stops unless the test says otherwise, as the API requires them.
-      items: items.map(({ status, refreshIntervalMinutes, indexSmoothing, indexColorStops, notifications, ...definition }) =>
+      items: items.map(({ status, refreshIntervalMinutes, indexSmoothing, indexColorStops, notifications, formalComplaint, ...definition }) =>
         storePhenomenon(
           definition,
           status,
@@ -552,6 +554,7 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
           indexSmoothing,
           indexColorStops === undefined ? (status === undefined || status === "draft" ? null : [0, 10]) : indexColorStops,
           notifications,
+          formalComplaint,
         ),
       ),
     });
@@ -1105,7 +1108,15 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
         }
         Object.assign(phenomenon, { status: body.status });
       } else {
-        const { name, description, characteristics, weightingFunction, refreshIntervalMinutes, indexSmoothing, indexColorStops, notifications, categoryId } = body;
+        const { name, description, characteristics, weightingFunction, refreshIntervalMinutes, indexSmoothing, indexColorStops, notifications, formalComplaint, categoryId } = body;
+        const wayless = formalComplaint?.contacts.findIndex((contact) => contact.phones.length + contact.emails.length === 0) ?? -1;
+        if (wayless !== -1) {
+          return send(response, 400, {
+            code: "complaint_contact_without_way",
+            message: "A contact needs a phone or an email.",
+            details: { path: `/formalComplaint/contacts/${wayless}` },
+          } satisfies ErrorBody);
+        }
         // Omitted keeps the category, null clears it, as in the API.
         const nextCategory = categoryId === undefined ? phenomenon.categoryId : (categoryId ?? undefined);
         if (nextCategory === undefined && phenomenon.status !== "draft") {
@@ -1127,6 +1138,7 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
           indexSmoothing: indexSmoothing === undefined ? phenomenon.indexSmoothing : indexSmoothing,
           indexColorStops: nextStops,
           notifications: notifications === undefined ? phenomenon.notifications : notifications,
+          formalComplaint: formalComplaint ?? phenomenon.formalComplaint,
         });
         if (nextCategory === undefined) {
           delete phenomenon.categoryId;

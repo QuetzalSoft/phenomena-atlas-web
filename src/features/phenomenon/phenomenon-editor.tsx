@@ -15,6 +15,8 @@ import { newCharacteristic } from "./characteristic-draft";
 import { ColorStopsField } from "./color-stops-field";
 import { type CharacteristicItem, CharacteristicsEditor } from "./characteristics-editor";
 import { findIssues } from "./definition-issues";
+import { type ComplaintDraft, complaintDraftOf, formalComplaintOf } from "./formal-complaint";
+import { FormalComplaintCard } from "./formal-complaint-card";
 import { NumberField } from "./number-field";
 import { type StopItem, stopItemsOf, stopsOf } from "./index-color-stops";
 import { halfLifeIssue, indexSmoothingOf, restValueIssue, type SmoothingDraft, smoothingOf, smoothingText } from "./index-smoothing";
@@ -37,9 +39,11 @@ type Change = Omit<PhenomenonChange, "baseRevision"> & {
   indexColorStops: number[] | null;
   notifications: NotificationSettings | null;
   categoryId: number | null;
+  formalComplaint: FormalComplaint;
 };
 type IndexSmoothing = components["schemas"]["IndexSmoothing"];
 type NotificationSettings = components["schemas"]["NotificationSettings"];
+type FormalComplaint = components["schemas"]["FormalComplaint"];
 type Category = components["schemas"]["Category"];
 
 interface Draft {
@@ -52,6 +56,7 @@ interface Draft {
   smoothing: SmoothingDraft;
   colorStops: StopItem[];
   notifications: NotificationsDraft;
+  formalComplaint: ComplaintDraft;
 }
 
 interface Message {
@@ -76,6 +81,7 @@ function draftOf(phenomenon: Phenomenon): Draft {
     smoothing: smoothingOf(phenomenon.indexSmoothing),
     colorStops: stopItemsOf(phenomenon.indexColorStops),
     notifications: notificationsDraftOf(phenomenon.notifications),
+    formalComplaint: complaintDraftOf(phenomenon.formalComplaint),
   };
 }
 
@@ -95,6 +101,7 @@ function changeOf(draft: Draft): Change {
     indexSmoothing: indexSmoothingOf(draft.smoothing),
     indexColorStops: stopsOf(draft.colorStops),
     notifications: notificationSettingsOf(draft.notifications),
+    formalComplaint: formalComplaintOf(draft.formalComplaint),
   };
 }
 
@@ -110,6 +117,7 @@ function changeOfSaved(phenomenon: Phenomenon): Change {
     indexColorStops: phenomenon.indexColorStops,
     // Built the way the draft builds them, so the comparison does not depend on key order.
     notifications: notificationSettingsOf(notificationsDraftOf(phenomenon.notifications)),
+    formalComplaint: formalComplaintOf(complaintDraftOf(phenomenon.formalComplaint)),
   };
 }
 
@@ -431,6 +439,14 @@ export function PhenomenonEditor({ initial, categories: initialCategories }: { i
             onChange={(colorStops) => change({ colorStops })}
           />
         </section>
+
+        <FormalComplaintCard
+          value={draft.formalComplaint}
+          issueAt={(index) => issueAt(`/formalComplaint/contacts/${index}`)}
+          messageIssue={issueAt("/formalComplaint/message")}
+          disabled={busy}
+          onChange={(formalComplaint) => change({ formalComplaint })}
+        />
       </div>
 
       {(dirty || message) && (
