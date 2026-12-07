@@ -5,7 +5,7 @@
     "": {
       "name": "@quetzalsoft/phenomena-atlas-web",
       "dependencies": {
-        "@quetzalsoft/phenomena-atlas-contract": "0.1.0-dev.19",
+        "@quetzalsoft/phenomena-atlas-contract": "0.1.0-dev.20",
         "@tanstack/react-query": "5.107.1",
         "jsts": "2.12.1",
         "maplibre-gl": "6.16.0",
@@ -268,7 +268,7 @@
 
     "@playwright/test": ["@playwright/test@1.65.0", "", { "dependencies": { "playwright": "1.65.0" }, "bin": { "playwright": "cli.js" } }, "sha512-iGURLGuKDLakSEl7Pgfv8h7f+XLT+V861Wfhz0zlEl5nyFuKUopdkFBPKqTllTUp06aOwPuH8iuUEb3yp3MpbQ=="],
 
-    "@quetzalsoft/phenomena-atlas-contract": ["@quetzalsoft/phenomena-atlas-contract@0.1.0-dev.19", "https://npm.pkg.github.com/download/@quetzalsoft/phenomena-atlas-contract/0.1.0-dev.19/f38cba79b35724a76e3a10d5ec2736b49504b6e0", {}, "sha512-JKXbyCOzTsrL1Idxwb0NgFACkL99tKz8BLlJgCe7iWlOzuFrVxWVLu0PbNj9nKw9/lT4wMmdmH5wZYrRZnZLBQ=="],
+    "@quetzalsoft/phenomena-atlas-contract": ["@quetzalsoft/phenomena-atlas-contract@0.1.0-dev.20", "https://npm.pkg.github.com/download/@quetzalsoft/phenomena-atlas-contract/0.1.0-dev.20/59f196ddfe866ea4d050bbfa4adf4433b82e0949", {}, "sha512-FdV60dfXGHvsKMtkhSL/kwXg29VIvIojXpP913SW3v5+NMM1y+UAaPBytGF32trCxTkeuXiSNuWqQxDBxdQKzg=="],
 
     "@rolldown/binding-android-arm-eabi": ["@rolldown/binding-android-arm-eabi@1.2.19", "", { "os": "android", "cpu": "arm" }, "sha512-e+Ebe0WT+9tbXmNKPIiC8YrWAHYwug3m6i4p3rZGGulfZri1jtI4HslT+OZnFf/OIHowWF71DTlHwXBP2SiA7A=="],
 
