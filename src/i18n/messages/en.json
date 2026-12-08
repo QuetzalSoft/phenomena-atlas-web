@@ -744,7 +744,7 @@
     "loadFailed": "Your reports could not be loaded. Reload the page to try again."
   },
   "Home": {
-    "title": "The metropolitan area, region by region"
+    "title": "Metropolitan area"
   },
   "Map": {
     "notLoaded": "The atlas has no regions yet. Once an admin loads them, the map appears here.",
