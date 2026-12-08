@@ -744,7 +744,7 @@
     "loadFailed": "No se pudieron cargar tus reportes. Recarga la página para intentarlo de nuevo."
   },
   "Home": {
-    "title": "El área metropolitana, región por región"
+    "title": "Área metropolitana"
   },
   "Map": {
     "notLoaded": "El atlas aún no tiene regiones. Cuando un administrador las cargue, el mapa aparecerá aquí.",
