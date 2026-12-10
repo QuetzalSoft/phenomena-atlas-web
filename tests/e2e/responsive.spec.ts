@@ -101,12 +101,15 @@ for (const [name, viewport] of Object.entries(viewports)) {
 
       // A visitor's language and sign-in buttons stay on one row, none of them left alone below.
       const banner = page.getByRole("banner");
-      const tops = await Promise.all(
+      // Compared by their middles: the controls differ in height from one platform's fonts to another's.
+      const boxes = await Promise.all(
         [banner.getByTestId("language-select"), banner.getByRole("link", { name: "Sign in" }), banner.getByRole("link", { name: "Sign up" })].map(
-          async (control) => (await control.boundingBox())!.y,
+          async (control) => (await control.boundingBox())!,
         ),
       );
-      expect(Math.max(...tops) - Math.min(...tops), "the visitor's header controls share a row").toBeLessThan(4);
+      const middles = boxes.map((box) => box.y + box.height / 2);
+      const shortest = Math.min(...boxes.map((box) => box.height));
+      expect(Math.max(...middles) - Math.min(...middles), "the visitor's header controls share a row").toBeLessThan(shortest / 2);
 
       await page.goto("/dashboard");
       await expectToFit(page, `${name}-dashboard`);
