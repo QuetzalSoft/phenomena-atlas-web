@@ -76,6 +76,13 @@ bun run test:e2e     # production build against the mock API in tests/e2e/mock-a
                      # `next build` fails
 ```
 
+Three specs check the SRS's non-functional requirements on every page rather than one
+feature: `accessibility.spec.ts` (WCAG 2.1 AA with axe-core, NFR3), `performance.spec.ts`
+(map under 3 s and time-bar steps under 500 ms on emulated 4G, NFR5) and
+`responsive.spec.ts` (360 px phone and both tablet orientations, NFR4). A new page goes into
+all three. The Master Test Plan in the system repository's `docs/software engineering/` says
+what each test level covers.
+
 `/dashboard` checks the API from the server and from the browser. With the API from
 `../api` running, it is the quickest way to see the whole chain work.
 
