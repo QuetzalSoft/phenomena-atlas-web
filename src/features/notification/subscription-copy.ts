@@ -20,5 +20,6 @@ export function failureKey(error: unknown, fallback: SubscriptionFailureKey): Su
   if (error.status === undefined) {
     return "unreachable";
   }
-  return (error.code !== undefined && byCode[error.code]) || fallback;
+  // Own keys only: a code such as "constructor" must not find the object's prototype.
+  return error.code !== undefined && Object.hasOwn(byCode, error.code) ? byCode[error.code]! : fallback;
 }

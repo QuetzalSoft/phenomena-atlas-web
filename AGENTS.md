@@ -68,6 +68,7 @@ bun run build && bun run start
 bun run typecheck
 bun run lint
 bun run test         # unit tests (Vitest), *.test.ts next to the code
+bun run test:coverage  # the same, failing under the thresholds in vitest.config.ts (CI runs this)
 bunx playwright install chromium   # once
 bun run test:e2e     # production build against the mock API in tests/e2e/mock-api.ts, a
                      # Keycloak in Docker on :8190 and Mailpit on :8125 for its mail. Needs

@@ -52,8 +52,17 @@ jobs:
       - name: Lint
         run: bun run lint
 
-      - name: Unit tests
-        run: bun run test
+      # Fails below the thresholds in vitest.config.ts.
+      - name: Unit tests with coverage
+        run: bun run test:coverage
+
+      - name: Upload the coverage report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage/
+          retention-days: 30
 
       - name: Install Chromium
         run: bunx playwright install --with-deps chromium
