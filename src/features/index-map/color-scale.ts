@@ -156,6 +156,12 @@ export function formatIndex(value: number): string {
     return "0";
   }
   const magnitude = Math.abs(value);
+  // A smoothed index decays toward its rest value and can end up a tiny,
+  // nonzero float (1e-150). Three significant digits of it would print
+  // hundreds of zeros, so anything below a thousandth reads as about zero.
+  if (magnitude < 1e-3) {
+    return "≈ 0";
+  }
   if (magnitude >= 1e6) {
     return new Intl.NumberFormat("en", { notation: "compact", maximumSignificantDigits: 3 }).format(value);
   }
