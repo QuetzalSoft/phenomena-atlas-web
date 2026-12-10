@@ -545,14 +545,17 @@ select.input {
   min-width: 0;
 }
 
+/* The button moves below the email when both do not fit, so the email is not cut short. */
 .readOnlyField {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   align-items: center;
 }
 
 .readOnlyInput {
-  flex: 1;
+  flex: 1 1 240px;
+  min-width: 0;
   background: var(--neutral-bg);
 }
 

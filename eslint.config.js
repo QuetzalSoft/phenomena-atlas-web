@@ -2,7 +2,7 @@ import nextCoreWebVitals from "eslint-config-next/core-web-vitals";
 import nextTypescript from "eslint-config-next/typescript";
 
 const config = [
-  { ignores: [".next/", "next-env.d.ts", "playwright-report/", "test-results/"] },
+  { ignores: [".next/", "next-env.d.ts", "playwright-report/", "test-results/", "coverage/"] },
   ...nextCoreWebVitals,
   ...nextTypescript,
   // Keep the Next.js server from becoming a backend. See docs/architecture.md.

@@ -51,6 +51,22 @@
   .inner {
     padding: 10px 16px;
   }
+
+  /* A visitor's language and sign-in buttons take a row of their own and share it, so that
+     they stay on one line down to 360 px instead of leaving a button alone below the others. */
+  .inner:not(.signedIn) > .account {
+    flex-basis: 100%;
+    flex-wrap: nowrap;
+    gap: 8px;
+    margin-left: 0;
+  }
+
+  .inner:not(.signedIn) > .account > a {
+    flex: 1;
+    min-width: 0;
+    padding-inline: 8px;
+    white-space: nowrap;
+  }
 }
 
 /* A group of links in a disclosure: the admin pages, the reports. */
