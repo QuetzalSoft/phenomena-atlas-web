@@ -1,0 +1,299 @@
+.header {
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  max-width: var(--page-width);
+  min-height: 56px;
+  margin: 0 auto;
+  padding: 10px 24px;
+}
+
+.brand {
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
+
+.nav a {
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.nav a:hover,
+.nav a[aria-current="page"] {
+  color: var(--text);
+}
+
+.account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-left: auto;
+}
+
+@media (max-width: 480px) {
+  .inner {
+    padding: 10px 16px;
+  }
+
+  /* A visitor's language and sign-in buttons take a row of their own and share it, so that
+     they stay on one line down to 360 px instead of leaving a button alone below the others. */
+  .inner:not(.signedIn) > .account {
+    flex-basis: 100%;
+    flex-wrap: nowrap;
+    gap: 8px;
+    margin-left: 0;
+  }
+
+  .inner:not(.signedIn) > .account > a {
+    flex: 1;
+    min-width: 0;
+    padding-inline: 8px;
+    white-space: nowrap;
+  }
+}
+
+/* A group of links in a disclosure: the admin pages, the reports. */
+
+.group {
+  position: relative;
+}
+
+.groupButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.groupButton:hover,
+.groupButton[aria-expanded="true"],
+.groupButton[data-current] {
+  color: var(--text);
+}
+
+/* Marked by more than its colour: the current page is one of its links. */
+.groupButton[data-current] {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+
+.groupButton[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.groupButton:focus-visible,
+.menuButton:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.groupLabel {
+  display: none;
+}
+
+.groupList {
+  display: none;
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 12px);
+  left: -12px;
+  min-width: 190px;
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 12px 30px rgb(0 0 0 / 0.14);
+  list-style: none;
+}
+
+.groupList[data-open] {
+  display: grid;
+}
+
+.nav .groupList a {
+  display: block;
+  padding: 8px 12px;
+  border-radius: 7px;
+}
+
+.nav .groupList a:hover {
+  background: var(--neutral-bg);
+}
+
+/* The signed-in header: one line from the breakpoint up, a "Menu" below it. The breakpoint is the
+   widest one-line header, an admin's in Spanish (1040 px with the test fonts), plus about 7% for
+   other fonts and longer names. */
+
+.header {
+  position: relative;
+}
+
+/* Not capped by the page's width: its one line needs more than the usual 960 px. */
+.signedIn {
+  max-width: 1440px;
+}
+
+.menuRoot {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+}
+
+.bar {
+  display: none;
+}
+
+.panel {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  min-width: 0;
+}
+
+.wideBell {
+  display: contents;
+}
+
+.menuButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.menuButton[aria-expanded="true"] {
+  background: var(--neutral-bg);
+}
+
+@media (max-width: 1119px) {
+  .menuRoot {
+    flex: none;
+    margin-left: auto;
+  }
+
+  .bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .panel {
+    display: none;
+    position: absolute;
+    z-index: 30;
+    top: 100%;
+    right: 0;
+    left: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 18px;
+    max-height: calc(100dvh - 60px);
+    overflow-y: auto;
+    padding: 16px 24px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    box-shadow: 0 16px 30px rgb(0 0 0 / 0.12);
+  }
+
+  .panel[data-open] {
+    display: flex;
+  }
+
+  .panel .nav {
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .panel .nav a {
+    font-size: 15px;
+  }
+
+  .panel .account {
+    margin-left: 0;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+  }
+
+  .wideBell {
+    display: none;
+  }
+
+  /* In the menu every group's links are always shown, under the group's name. */
+  .groupButton {
+    display: none;
+  }
+
+  .groupLabel {
+    display: block;
+    margin-bottom: 10px;
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .groupList,
+  .groupList[data-open] {
+    display: grid;
+    position: static;
+    gap: 14px;
+    min-width: 0;
+    padding: 0 0 0 12px;
+    border: 0;
+    border-left: 2px solid var(--border);
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .nav .groupList a {
+    padding: 0;
+  }
+
+  .nav .groupList a:hover {
+    background: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .panel {
+    padding-inline: 16px;
+  }
+}

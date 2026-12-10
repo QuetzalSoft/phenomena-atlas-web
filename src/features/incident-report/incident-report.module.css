@@ -1,0 +1,550 @@
+/* Filing an incident report, and the list of one's own reports. */
+
+.sections {
+  display: grid;
+  gap: 24px;
+  margin-top: 28px;
+}
+
+/* The report itself, inside .sections: its cards keep the same rhythm without a second margin. */
+.form {
+  display: grid;
+  gap: 24px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  padding: 22px 24px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.cardTitle {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.muted {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 16px 18px;
+  align-items: start;
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.optional {
+  font-weight: 400;
+}
+
+.choiceField {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.choiceField legend {
+  margin-bottom: 4px;
+  padding: 0;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  min-height: 35px;
+}
+
+.withUnit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.unit {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.privacy {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--accent-bg);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.privacy svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--accent);
+}
+
+.submitBar {
+  position: sticky;
+  bottom: 16px;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 12px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.08);
+}
+
+.submitBar p {
+  margin: 0;
+  font-size: 14px;
+}
+
+.message {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--danger-bg);
+  font-size: 14px;
+}
+
+.message p {
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.success {
+  border-color: var(--ok);
+}
+
+.successTitle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.successTitle svg {
+  color: var(--ok);
+}
+
+/* A filed report, as a card in the list or as the summary after filing. */
+
+.reports {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.report {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 16px 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.reportHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+
+.reportTitle {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.reportMeta {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.reportDescription {
+  margin: 0;
+  font-size: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.values {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 8px 18px;
+  margin: 0;
+}
+
+.values div {
+  min-width: 0;
+}
+
+.values dt {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.values dd {
+  margin: 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 16px;
+  margin-top: 28px;
+}
+
+.toolbar .filter {
+  flex: 0 1 280px;
+}
+
+.emptyState {
+  margin: 0;
+  padding: 28px 20px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.card > .emptyState {
+  padding: 6px 0;
+}
+
+.more {
+  display: flex;
+  justify-content: center;
+  margin-top: 16px;
+}
+
+@media (max-width: 560px) {
+  .card {
+    padding: 18px 16px;
+  }
+
+  /* On a phone a sticky bar would cover a fifth of the screen: it ends the form instead. */
+  .submitBar {
+    position: static;
+  }
+
+  .toolbar .filter {
+    flex-basis: 100%;
+  }
+}
+
+/* Responsible use notice, on the form and in the confirmation */
+
+.responsible {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent);
+  border-radius: 10px;
+  background: var(--warn-bg);
+  color: var(--text);
+  font-size: 13px;
+}
+
+.responsible svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--warn);
+}
+
+.responsible p {
+  margin: 0;
+}
+
+.responsible .responsibleTitle {
+  margin-bottom: 2px;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+/* Confirmation dialog */
+
+.dialog {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 20px 50px rgb(0 0 0 / 0.25);
+}
+
+.dialog::backdrop {
+  background: rgb(15 17 21 / 0.45);
+}
+
+.dialogBody {
+  display: grid;
+  gap: 14px;
+  padding: 20px 24px 24px;
+}
+
+.dialogActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dialog[open] {
+    animation: confirm-in 140ms ease-out;
+  }
+}
+
+@keyframes confirm-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+
+/* Formal complaint, in the confirmation: where to complain, since a report is not a complaint */
+
+.complaint {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 14px;
+}
+
+.complaintTitle {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.complaintMessage {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.complaintContacts {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.complaintContact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.complaintLabel {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.complaintWays {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.complaintLink {
+  color: var(--accent);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.complaintLink:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* The rows of a refused bulk load. */
+.problems {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.problems th,
+.problems td {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.problems th {
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* The files of a bulk load: the ones chosen, and then how each one went. */
+.fileList {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.fileList > li + li {
+  border-top: 1px solid var(--border);
+}
+
+.fileItem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 10px 14px;
+  font-size: 14px;
+}
+
+.fileList > .fileItem[data-too-large="true"] .fileMeta {
+  color: var(--danger);
+}
+
+.fileName {
+  min-width: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.fileMeta {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.fileResult {
+  display: grid;
+}
+
+.fileResult > :not(.fileItem) {
+  margin: 0 14px 12px;
+}
+
+.fileState {
+  --state-fg: var(--neutral);
+  --state-bg: var(--neutral-bg);
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--state-bg);
+  color: var(--state-fg);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.fileState[data-state="sending"] {
+  --state-fg: var(--accent);
+  --state-bg: var(--accent-bg);
+}
+
+.fileState[data-state="loaded"] {
+  --state-fg: var(--ok);
+  --state-bg: var(--ok-bg);
+}
+
+.fileState[data-state="refused"] {
+  --state-fg: var(--danger);
+  --state-bg: var(--danger-bg);
+}
+
+.fileState[data-state="skipped"] {
+  --state-fg: var(--warn);
+  --state-bg: var(--warn-bg);
+}
+
+.fileProblems {
+  display: grid;
+  gap: 8px;
+}
+
+.problemsTitle {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* A long list of problems scrolls on its own instead of widening the page. */
+.problemsScroll {
+  overflow-x: auto;
+}
+
+.statusLine {
+  margin: 0;
+}

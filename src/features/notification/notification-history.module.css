@@ -1,0 +1,98 @@
+/* The history of notifications on the notifications page. */
+
+.list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.name {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+/* Wide tables scroll inside the card instead of widening the page. */
+.scroll {
+  overflow-x: auto;
+}
+
+.regions {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.regions th,
+.regions td {
+  padding: 6px 10px 6px 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: baseline;
+}
+
+.regions thead th {
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.regions tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.regions .number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.regions th[scope="row"] {
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+/* The worse value: bold and with words beside it, so colour is never the only sign. */
+.worse {
+  font-weight: 700;
+}
+
+.change {
+  white-space: nowrap;
+  color: var(--danger);
+  font-weight: 500;
+}
+
+.more {
+  display: flex;
+  justify-content: center;
+}
